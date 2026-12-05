@@ -24,11 +24,7 @@ import java.util.Locale
 
 class DemoniAccessibilityService : AccessibilityService() {
 
-    private lateinit var dualSpeechManager: DualSpeechManager
-    private lateinit var commandHandler: CommandHandler
-    private lateinit var repository: CommandRepository
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var isListening = false
 
     private var windowManager: WindowManager? = null
     private var gridOverlay: FrameLayout? = null
@@ -47,56 +43,12 @@ class DemoniAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        commandHandler = CommandHandler(this)
-        repository = CommandRepository(this)
-        dualSpeechManager = DualSpeechManager(
-            context = this,
-            repository = repository,
-            onReady = { },
-            onSpeechResults = { text ->
-                if (text.isNotBlank()) {
-                    commandHandler.execute(text, repository.loadCommands())
-                }
-            },
-            onErrorRestart = { },
-            isModeActive = { isListening },
-            onPartialSpeechResults = null
-        )
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         Log.d(TAG, "Accessibility Service Connected")
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val action = intent?.action
-        when (action) {
-            "ACTION_START_LISTENING" -> startListening()
-            "ACTION_STOP_LISTENING" -> stopListening()
-        }
-        return super.onStartCommand(intent, flags, startId)
-    }
-
-    private fun startListening() {
-        mainHandler.post {
-            if (isListening) return@post
-            try {
-                isListening = true
-                dualSpeechManager.startListening()
-            } catch (e: Exception) {
-                Log.e(TAG, "Error starting accessibility listening", e)
-            }
-        }
-    }
-
-    private fun stopListening() {
-        mainHandler.post {
-            isListening = false
-            try { dualSpeechManager.stopListening() } catch (_: Exception) {}
-        }
-    }
-
     override fun onUnbind(intent: Intent?): Boolean {
         hideOverlays()
-        try { dualSpeechManager.destroy() } catch (_: Exception) {}
         instance = null
         return super.onUnbind(intent)
     }

@@ -34,7 +34,7 @@ android {
     }
 
     androidResources {
-        noCompress += listOf("mdl", "fst", "dubm", "ie", "mat", "conf")
+        noCompress += listOf("mdl", "fst", "dubm", "ie", "mat", "conf", "so")
     }
 
 }

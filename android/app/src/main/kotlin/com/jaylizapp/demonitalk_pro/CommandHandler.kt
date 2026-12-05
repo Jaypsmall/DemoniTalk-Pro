@@ -2,6 +2,7 @@ package com.jaylizapp.demonitalk_pro
 
 import android.content.Context
 import android.util.Log
+import java.util.concurrent.Executors
 import java.util.regex.Pattern
 import kotlin.math.abs
 
@@ -9,6 +10,17 @@ class CommandHandler(private val context: Context) {
 
     private var internalListener: ((String) -> Unit)? = null
     private val accessibilityController = AccessibilityController(context)
+    private val commandThread = ThreadLocal<Boolean>()
+    private val commandExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread({
+            commandThread.set(true)
+            try {
+                runnable.run()
+            } finally {
+                commandThread.remove()
+            }
+        }, "DemoniTalkCommandExecutor").apply { isDaemon = true }
+    }
     fun setInternalListener(listener: (String) -> Unit) {
         internalListener = listener
     }
@@ -62,13 +74,33 @@ class CommandHandler(private val context: Context) {
             return CommandResult.WakeWordOnly
         }
 
+        val builtInCommandStarts = listOf(
+            "abre", "abrir", "abreme", "abrirme", "pulsa", "pulsar", "clic", "click",
+            "toca", "tocar", "presiona", "presionar", "escribe", "escribeme", "escribir",
+            "manda", "mandar", "envia", "enviar", "pon", "reproduce", "vuelve", "volver",
+            "atras", "inicio", "casa", "recientes", "buscar", "busca", "primer", "primera",
+            "chat", "cerrar", "cierra", "activar", "activa", "desactivar", "desactiva", "modo",
+            "silencio", "detente", "cuadricula", "numeros", "oculta", "foco", "camara", "para",
+            "pausa", "reanuda", "continua", "siguiente", "proxima", "anterior", "lee", "leelo", "leer"
+        )
+        val commandStartsPattern = (builtInCommandStarts + commands.map { it.trigger.normalize().trim() })
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sortedByDescending { it.length }
+            .joinToString("|") { Regex.escape(it) }
+        val startsNextCommand = "(?:$commandStartsPattern)(?=\\s|${'$'})"
         val sequenceRegex = Regex(
-            """\s*[*;,]\s*|\s+(?:luego|después|despues|entonces)\s+(?:el\s+|la\s+|los\s+|las\s+|un\s+|una\s+)?|\s+y\s+(?:el\s+|la\s+|los\s+|las\s+|un\s+|una\s+)?(?=abre|abrir|abreme|pulsa|clic|click|escribe|manda|enviar|pon|reproduce|vuelve|atras|inicio|casa|recientes|buscar|busca|primer|primera|chat|cerrar|activar|desactivar|activa|modo|silencio|detente|cuadricula|numeros|oculta|foco|camara|\*)"""
+            """\s*[*;]\s*|\s*,\s*(?:(?:el|la|los|las|un|una)\s+)?(?=$startsNextCommand)|\s+(?:luego|después|despues|entonces)\s+(?:(?:el|la|los|las|un|una)\s+)?(?=$startsNextCommand)|\s+y\s+(?:(?:el|la|los|las|un|una)\s+)?(?=$startsNextCommand)"""
         )
 
         val parts = normalizedText
             .split(sequenceRegex)
-            .map { it.trim().replace(Regex("^[*;,\\s]+"), "").trim() }
+            .map {
+                it.trim()
+                    .replace(Regex("^[*;,\\s]+"), "")
+                    .replace(Regex("[*;,\\s]+$"), "")
+                    .trim()
+            }
             .filter { it.isNotEmpty() }
 
         if (parts.size > 1) {
@@ -407,28 +439,46 @@ class CommandHandler(private val context: Context) {
     }
 
     private fun executeSequence(parts: List<String>, commands: List<VoiceCommand>) {
-        Thread {
-            val cleanParts = parts.map { it.trim().replace(Regex("^[*;,\\s]+"), "").trim() }
-                .filter { it.isNotEmpty() }
+        val sequenceTask = Runnable {
+            val cleanParts = parts.map {
+                it.trim()
+                    .replace(Regex("^[*;,\\s]+"), "")
+                    .replace(Regex("[*;,\\s]+$"), "")
+                    .trim()
+            }.filter { it.isNotEmpty() }
+
             for ((index, cleanPart) in cleanParts.withIndex()) {
-                executeSingleCommand(cleanPart, commands)
+                if (!executeSingleCommand(cleanPart, commands)) {
+                    Log.w("CommandHandler", "Paso de secuencia no reconocido: '$cleanPart'")
+                }
                 if (index < cleanParts.lastIndex) {
                     val delay = if (cleanPart.startsWith("open_app:") || cleanPart.startsWith("abre ")) 1000L else 350L
                     try { Thread.sleep(delay) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); break }
                 }
             }
-        }.start()
+        }
+
+        if (commandThread.get() == true) {
+            sequenceTask.run()
+        } else {
+            commandExecutor.execute(sequenceTask)
+        }
     }
 
     private fun executeAsync(action: String, forceRoot: Boolean = false) {
         Log.i("CommandHandler", "Despachando acción de voz: '$action' (forceRoot=$forceRoot)")
-        Thread {
+        val task = Runnable {
             try {
                 processAction(action, forceRoot)
             } catch (e: Exception) {
                 Log.e("CommandHandler", "Error ejecutando acción '$action'", e)
             }
-        }.start()
+        }
+        if (commandThread.get() == true) {
+            task.run()
+        } else {
+            commandExecutor.execute(task)
+        }
     }
 
     private fun processAction(action: String, forceRoot: Boolean = false) {
@@ -440,14 +490,12 @@ class CommandHandler(private val context: Context) {
         if ((cleanAction.contains(",") || cleanAction.contains(";")) && !cleanAction.startsWith("type:")) {
             val subActions = cleanAction.split(Regex("""[,;]""")).map { it.trim() }.filter { it.isNotEmpty() }
             if (subActions.size > 1) {
-                Thread {
-                    for ((index, sub) in subActions.withIndex()) {
-                        processAction(sub, forceRoot)
-                        if (index < subActions.lastIndex) {
-                            try { Thread.sleep(350) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); break }
-                        }
+                for ((index, sub) in subActions.withIndex()) {
+                    processAction(sub, forceRoot)
+                    if (index < subActions.lastIndex) {
+                        try { Thread.sleep(350) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); break }
                     }
-                }.start()
+                }
                 return
             }
         }
@@ -530,6 +578,10 @@ class CommandHandler(private val context: Context) {
         } else if (!shellSuccess) {
             Log.w("CommandHandler", "Acción '$cleanAction' sin ejecutarse: modo '$mode', requiereRoot=$forceRoot")
         }
+    }
+
+    fun destroy() {
+        commandExecutor.shutdownNow()
     }
 
     enum class CommandResult {

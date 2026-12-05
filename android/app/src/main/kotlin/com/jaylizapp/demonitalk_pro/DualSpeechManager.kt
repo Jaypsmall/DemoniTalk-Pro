@@ -63,7 +63,10 @@ class DualSpeechManager(
         mainHandler.postDelayed({
             try {
                 if (engine == "GOOGLE") {
-                    googleManager.startListening()
+                    if (!googleManager.startListening()) {
+                        Log.w(TAG, "Google Speech no está disponible; se inicia Vosk como respaldo")
+                        voskManager.startListening()
+                    }
                 } else {
                     voskManager.startListening()
                 }

@@ -315,13 +315,15 @@ class FloatingButtonService : Service() {
                         return@withContext
                     }
 
-                    val promptForAi = cleanPromptForAi(lowerText)
-                    if (promptForAi.isNotEmpty() && aiAssistant.isAiAvailable()) {
-                        Log.i("DemoniTalk", "Pregunta reconocida; enviando a la IA")
-                        processWithAiAndSpeak(promptForAi)
-                        return@withContext
-                    } else if (promptForAi.isNotEmpty()) {
-                        Log.w("DemoniTalk", "Pregunta no enviada: la IA está desactivada en ajustes")
+                    if (repository.isSecretMode()) {
+                        val promptForAi = cleanPromptForAi(lowerText)
+                        if (promptForAi.isNotEmpty() && aiAssistant.isAiAvailable()) {
+                            Log.i("DemoniTalk", "Pregunta reconocida en Modo Secreto; enviando a la IA")
+                            processWithAiAndSpeak(promptForAi)
+                            return@withContext
+                        }
+                    } else {
+                        Log.i("DemoniTalk", "Comando no reconocido. Conversador/IA omitido por no estar en modo secreto.")
                         isWaitingForCommandAfterWake = false
                         if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
                             scheduleListeningRestart(500)
@@ -431,6 +433,10 @@ class FloatingButtonService : Service() {
 
     private fun processWithAiAndSpeak(prompt: String) {
         if (isServiceDestroyed) return
+        if (!repository.isSecretMode()) {
+            Log.i("DemoniTalk", "Omitiendo respuesta de IA/Conversador porque el modo secreto está desactivado.")
+            return
+        }
 
         speechManager.stopListening()
 
@@ -536,6 +542,7 @@ class FloatingButtonService : Service() {
         isWaitingForCommandAfterWake = false
 
         if (::speechManager.isInitialized) speechManager.destroy()
+        if (::commandHandler.isInitialized) commandHandler.destroy()
         if (::ttsManager.isInitialized) ttsManager.destroy()
         if (::uiManager.isInitialized) uiManager.destroy()
 

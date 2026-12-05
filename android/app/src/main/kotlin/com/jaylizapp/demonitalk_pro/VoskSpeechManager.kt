@@ -30,14 +30,17 @@ class VoskSpeechManager(
         private const val MODEL_NAME = "model-es"
         private const val SAMPLE_RATE = 16000.0f
         // Pause after a Vosk segment before submitting the full phrase.
-        private const val RESULT_SETTLE_MS = 1100L
+        private const val RESULT_SETTLE_MS = 2400L
     }
 
+    @Volatile
     private var voskModel: Model? = null
     private var speechService: SpeechService? = null
     private var activeRecognizer: Recognizer? = null
     private val gson = Gson()
     private val mainHandler = Handler(Looper.getMainLooper())
+    private val modelInitLock = Any()
+    private val modelInitCallbacks = mutableListOf<(Boolean) -> Unit>()
     private val pendingResultSegments = mutableListOf<String>()
     private var resultCommitRunnable: Runnable? = null
 
@@ -45,11 +48,18 @@ class VoskSpeechManager(
     private var isInitializing = false
 
     @Volatile
+    private var isDestroyed = false
+
+    @Volatile
+    private var isWaitingForModel = false
+
+    @Volatile
     private var hasExecutedPartialInCurrentSession = false
 
     @Volatile
     private var listenRequested = false
 
+    @Volatile
     var isListening = false
         private set
 
@@ -57,31 +67,80 @@ class VoskSpeechManager(
         get() = voskModel != null
 
     fun initModel(onComplete: ((Boolean) -> Unit)? = null) {
-        if (voskModel != null) {
-            onComplete?.invoke(true)
+        var completeImmediately = false
+        var immediateResult = false
+        var shouldStartLoading = false
+
+        synchronized(modelInitLock) {
+            when {
+                isDestroyed -> {
+                    completeImmediately = true
+                    immediateResult = false
+                }
+                voskModel != null -> {
+                    completeImmediately = true
+                    immediateResult = true
+                }
+                else -> {
+                    onComplete?.let(modelInitCallbacks::add)
+                    if (!isInitializing) {
+                        isInitializing = true
+                        shouldStartLoading = true
+                    }
+                }
+            }
+        }
+
+        if (completeImmediately) {
+            onComplete?.invoke(immediateResult)
             return
         }
-        if (isInitializing) return
-        isInitializing = true
+        if (!shouldStartLoading) return
 
         Log.i(TAG, "Cargando modelo Vosk '$MODEL_NAME' para escucha sin internet...")
-        StorageService.unpack(context, MODEL_NAME, MODEL_NAME,
-            { model ->
-                voskModel = model
-                isInitializing = false
-                Log.i(TAG, "¡Modelo Vosk '$MODEL_NAME' cargado con éxito!")
-                onComplete?.invoke(true)
-            },
-            { exception ->
-                isInitializing = false
-                Log.e(TAG, "Error cargando modelo Vosk offline: ${exception.message}", exception)
-                onComplete?.invoke(false)
+        try {
+            StorageService.unpack(context, MODEL_NAME, MODEL_NAME,
+                { model -> completeModelInitialization(model) },
+                { exception ->
+                    Log.e(TAG, "Error cargando modelo Vosk offline: ${exception.message}", exception)
+                    completeModelInitialization(null)
+                }
+            )
+        } catch (exception: Exception) {
+            Log.e(TAG, "No se pudo iniciar la carga del modelo Vosk: ${exception.message}", exception)
+            completeModelInitialization(null)
+        }
+    }
+
+    private fun completeModelInitialization(model: Model?) {
+        val (success, callbacks) = synchronized(modelInitLock) {
+            val loaded = model != null && !isDestroyed
+            if (loaded) voskModel = model
+            isInitializing = false
+            val waitingCallbacks = modelInitCallbacks.toList()
+            modelInitCallbacks.clear()
+            loaded to waitingCallbacks
+        }
+
+        if (!success) {
+            try { model?.close() } catch (_: Exception) {}
+        } else {
+            Log.i(TAG, "¡Modelo Vosk '$MODEL_NAME' cargado con éxito!")
+        }
+
+        mainHandler.post {
+            callbacks.forEach { callback ->
+                try {
+                    callback(success)
+                } catch (exception: Exception) {
+                    Log.e(TAG, "Error al notificar la carga del modelo Vosk", exception)
+                }
             }
-        )
+        }
     }
 
     fun startListening() {
-        if (isListening) return
+        if (isDestroyed || isListening) return
         listenRequested = true
 
         if (ContextCompat.checkSelfPermission(
@@ -96,14 +155,20 @@ class VoskSpeechManager(
             return
         }
 
+        // Reuse a constructor preload; its callback must not be lost or duplicated.
+        if (isWaitingForModel) return
+
         if (voskModel == null) {
+            isWaitingForModel = true
             initModel { success ->
-                if (!listenRequested) return@initModel
+                isWaitingForModel = false
+                if (!listenRequested || isDestroyed) return@initModel
                 if (success) {
                     startListeningInternal()
                 } else if (isModeActive()) {
                     onErrorRestart()
                 } else {
+                    listenRequested = false
                     onErrorStopWaiting()
                 }
             }
@@ -113,7 +178,7 @@ class VoskSpeechManager(
     }
 
     private fun startListeningInternal() {
-        if (!listenRequested) return
+        if (!listenRequested || isDestroyed) return
         if (ContextCompat.checkSelfPermission(
                 context,
                 Manifest.permission.RECORD_AUDIO
@@ -291,11 +356,17 @@ class VoskSpeechManager(
     }
 
     fun destroy() {
+        isDestroyed = true
         stopListening()
+        val model = synchronized(modelInitLock) {
+            isWaitingForModel = false
+            isInitializing = false
+            modelInitCallbacks.clear()
+            voskModel.also { voskModel = null }
+        }
         try {
-            voskModel?.close()
+            model?.close()
         } catch (_: Exception) {
         }
-        voskModel = null
     }
 }
