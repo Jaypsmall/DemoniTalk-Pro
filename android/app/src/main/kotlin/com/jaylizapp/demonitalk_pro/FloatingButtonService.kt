@@ -214,6 +214,37 @@ class FloatingButtonService : Service() {
                             Log.e("FloatingButtonService", "Error abriendo Secret Mode: ${e.message}")
                         }
                     }
+
+                    else -> {
+                        if (action.startsWith("internal_repeat:")) {
+                            val textToSpeak = action.removePrefix("internal_repeat:").trim()
+                            if (textToSpeak.isNotEmpty()) {
+                                Log.i("DemoniTalk", "😈 Demonio repitiendo en 1.5s: '$textToSpeak'")
+                                stopPendingRestart()
+                                speechManager.stopListening()
+                                mainHandler.postDelayed({
+                                    if (!isServiceDestroyed) {
+                                        stopPendingRestart()
+                                        speechManager.stopListening()
+                                        ttsManager.speakText(
+                                            textToSpeak = textToSpeak,
+                                            onStartCallback = {
+                                                stopPendingRestart()
+                                                speechManager.stopListening()
+                                            },
+                                            onDoneCallback = {
+                                                if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                                    scheduleListeningRestart(400)
+                                                } else {
+                                                    updateButtonUI()
+                                                }
+                                            }
+                                        )
+                                    }
+                                }, 1500)
+                            }
+                        }
+                    }
                 }
             }
         }

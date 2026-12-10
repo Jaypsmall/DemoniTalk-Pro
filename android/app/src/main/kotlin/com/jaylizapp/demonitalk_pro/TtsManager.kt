@@ -143,12 +143,13 @@ class TtsManager(private val context: Context) {
 
         Log.d("TtsManager", "Hablando en voz alta por altavoz: '$textToSpeak'")
 
-        // Fallback timer calibrado al tamaño del texto para garantizar reactivación del micro
-        val estimatedDurationMs = (textToSpeak.length * 95L + 900L).coerceIn(1500L, 9000L)
+        // Fallback timer calibrado dinámicamente al tamaño del texto (hasta 2 minutos para frases largas)
+        val estimatedDurationMs = (textToSpeak.length * 120L + 4000L).coerceIn(3000L, 120000L)
         var doneCalled = false
         val fallbackRunnable = Runnable {
             if (!doneCalled) {
                 doneCalled = true
+                Log.w("TtsManager", "Fallback timer alcanzado ($estimatedDurationMs ms) para: '$textToSpeak'")
                 mainHandler.post { onDoneCallback?.invoke() }
             }
         }

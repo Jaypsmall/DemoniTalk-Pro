@@ -2,6 +2,7 @@ package com.jaylizapp.demonitalk_pro
 
 import android.content.Context
 import android.util.Log
+import java.util.Locale
 import java.util.concurrent.Executors
 import java.util.regex.Pattern
 import kotlin.math.abs
@@ -55,6 +56,7 @@ class CommandHandler(private val context: Context) {
         // speech-result coroutine on some devices after Vosk returned a transcript.
         var normalizedText = text.normalize()
         var wakeWordDetected = false
+        var textWithoutWakeWord = text.trim()
 
         Log.i("CommandHandler", "Texto original: '$text' -> normalizado: '$normalizedText'")
 
@@ -65,6 +67,12 @@ class CommandHandler(private val context: Context) {
         if (foundWakeWord != null) {
             wakeWordDetected = true
             normalizedText = normalizedText.removePrefix(foundWakeWord).trim()
+            val textWords = text.trim().split(Regex("\\s+"))
+            if (textWords.size > 1) {
+                textWithoutWakeWord = textWords.drop(1).joinToString(" ").trim()
+            } else {
+                textWithoutWakeWord = ""
+            }
         } else if (requireWakeWord) {
             Log.w("CommandHandler", "Comando ignorado: falta la palabra de activación; se recibió '$normalizedText'")
             return CommandResult.Ignored
@@ -81,7 +89,8 @@ class CommandHandler(private val context: Context) {
             "atras", "inicio", "casa", "recientes", "buscar", "busca", "primer", "primera",
             "chat", "cerrar", "cierra", "activar", "activa", "desactivar", "desactiva", "modo",
             "silencio", "detente", "cuadricula", "numeros", "oculta", "foco", "camara", "para",
-            "pausa", "reanuda", "continua", "siguiente", "proxima", "anterior", "lee", "leelo", "leer"
+            "pausa", "reanuda", "continua", "siguiente", "proxima", "anterior", "lee", "leelo", "leer",
+            "di", "dile", "diles", "repite", "repetir"
         )
         val commandStartsPattern = (builtInCommandStarts + commands.map { it.trigger.normalize().trim() })
             .filter { it.isNotBlank() }
@@ -108,7 +117,7 @@ class CommandHandler(private val context: Context) {
             return CommandResult.Executed
         }
 
-        val executed = executeSingleCommand(normalizedText, commands)
+        val executed = executeSingleCommand(textWithoutWakeWord, commands)
         return if (executed) CommandResult.Executed else CommandResult.Ignored
     }
 
@@ -206,6 +215,26 @@ class CommandHandler(private val context: Context) {
                     executeAsync("open_app:$appName")
                     return true
                 }
+            }
+        }
+
+        val repeatPrefixes = listOf(
+            "diles a ", "diles que ", "dile a ", "dile que ",
+            "diles ", "dile ", "di que ", "di ", "repite ", "repetir "
+        )
+        val matchedPrefix = repeatPrefixes.firstOrNull { normalizedText.startsWith(it) }
+        if (matchedPrefix != null) {
+            val rawPrefix = matchedPrefix.trim()
+            val speechContent = if (text.contains(rawPrefix, ignoreCase = true)) {
+                text.substringAfter(rawPrefix, "").trim()
+            } else {
+                normalizedText.removePrefix(matchedPrefix).trim()
+            }
+            val targetText = speechContent.ifEmpty { normalizedText.removePrefix(matchedPrefix).trim() }
+            if (targetText.isNotEmpty()) {
+                val formatted = targetText.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+                internalListener?.invoke("internal_repeat:$formatted")
+                return true
             }
         }
 

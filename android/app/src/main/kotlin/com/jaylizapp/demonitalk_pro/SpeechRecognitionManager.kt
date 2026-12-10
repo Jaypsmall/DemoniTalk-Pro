@@ -35,7 +35,6 @@ class SpeechRecognitionManager(
     private var pendingRestartRunnable: Runnable? = null
     private val streamsToMute = intArrayOf(
         AudioManager.STREAM_SYSTEM,
-        AudioManager.STREAM_MUSIC,
         AudioManager.STREAM_NOTIFICATION,
         AudioManager.STREAM_ALARM,
         AudioManager.STREAM_DTMF,
