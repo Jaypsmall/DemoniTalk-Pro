@@ -172,6 +172,15 @@ class FloatingButtonService : Service() {
             mainHandler.post {
                 if (isServiceDestroyed) return@post
                 when (action) {
+                    "internal_stop_speech" -> {
+                        stopPendingRestart()
+                        ttsManager.stopSpeaking()
+                        if (isContinuousMode || isVigilanceMode) {
+                            scheduleListeningRestart(300)
+                        } else {
+                            updateButtonUI()
+                        }
+                    }
                     "internal_stop" -> stopEverything()
                     "internal_continuous_on", "internal_mode_green" -> {
                         stopPendingRestart()
@@ -212,6 +221,36 @@ class FloatingButtonService : Service() {
                             startActivity(intent)
                         } catch (e: Exception) {
                             Log.e("FloatingButtonService", "Error abriendo Secret Mode: ${e.message}")
+                        }
+                    }
+
+                    "internal_read_screen" -> {
+                        val service = DemoniAccessibilityService.instance
+                        if (service != null) {
+                            val screenText = service.readScreenText()
+                            if (screenText.isNotEmpty()) {
+                                Log.i("DemoniTalk", "📖 Leyendo texto de pantalla/PDF (${screenText.length} caracteres)")
+                                stopPendingRestart()
+                                speechManager.stopListening()
+                                ttsManager.speakText(
+                                    textToSpeak = screenText,
+                                    onStartCallback = {
+                                        stopPendingRestart()
+                                        speechManager.stopListening()
+                                    },
+                                    onDoneCallback = {
+                                        if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                            scheduleListeningRestart(500)
+                                        } else {
+                                            updateButtonUI()
+                                        }
+                                    }
+                                )
+                            } else {
+                                ttsManager.speakText("No encontré ningún texto para leer en la pantalla.")
+                            }
+                        } else {
+                            ttsManager.speakText("Activa el servicio de accesibilidad de DemoniTalk para que pueda leer tu pantalla o PDF.")
                         }
                     }
 
@@ -390,6 +429,7 @@ class FloatingButtonService : Service() {
         cancelWakeTimeout()
         stopPendingRestart()
         speechManager.stopListening()
+        ttsManager.stopSpeaking()
         updateButtonUI()
     }
 

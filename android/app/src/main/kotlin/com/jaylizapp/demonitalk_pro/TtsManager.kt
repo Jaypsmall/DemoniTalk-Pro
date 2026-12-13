@@ -205,11 +205,20 @@ class TtsManager(private val context: Context) {
         }
     }
 
+    fun stopSpeaking() {
+        pendingSpeechQueue.clear()
+        try {
+            tts?.stop()
+            Log.i("TtsManager", "Lectura/TTS detenida inmediatamente.")
+        } catch (e: Exception) {
+            Log.e("TtsManager", "Error al detener TTS: ${e.message}")
+        }
+    }
+
     fun destroy() {
         isTtsReady = false
-        pendingSpeechQueue.clear()
+        stopSpeaking()
         tts?.let {
-            try { it.stop() } catch (_: Exception) {}
             try { it.shutdown() } catch (_: Exception) {}
         }
         tts = null

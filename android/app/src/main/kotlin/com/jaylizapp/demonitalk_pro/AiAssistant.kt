@@ -25,6 +25,15 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
             return null
         }
 
+        val groqKey = repository.getGroqApiKey().trim()
+        if (groqKey.isNotEmpty()) {
+            val groqResponse = fetchGroqAi(prompt, groqKey)
+            if (!groqResponse.isNullOrEmpty()) {
+                Log.d("AiAssistant", "Respuesta obtenida via Groq API: $groqResponse")
+                return groqResponse
+            }
+        }
+
         val finalPrompt = buildPrompt(prompt)
 
         // Try POST with models: openai, deepseek, mistral, unity, grok
@@ -49,6 +58,65 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
 
         Log.w("AiAssistant", "Todos los métodos y modelos de IA fallaron.")
         return null
+    }
+
+    internal fun fetchGroqAi(prompt: String, apiKey: String): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val url = URL("https://api.groq.com/openai/v1/chat/completions")
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $apiKey")
+            connection.connectTimeout = 8000
+            connection.readTimeout = 10000
+            connection.doOutput = true
+
+            val instructions = repository.getAiInstructions().trim()
+            val systemMessage = if (instructions.isNotEmpty()) {
+                "Eres Demoni, asistente de voz en español. Sigue estas reglas del usuario: $instructions. Respuestas cortas en máximo 2 frases, SIN EMOJIS, SIN PUNTOS SUSPENSIVOS."
+            } else {
+                "Eres Demoni, asistente de voz en español. Responde directo con ingenio y corto en máximo 2 frases. REGLAS: SIN EMOJIS, SIN PUNTOS SUSPENSIVOS."
+            }
+
+            val escapedPrompt = com.google.gson.Gson().toJson(prompt)
+            val escapedSystem = com.google.gson.Gson().toJson(systemMessage)
+            val jsonInputString = """
+                {
+                  "model": "llama-3.1-8b-instant",
+                  "messages": [
+                    {"role": "system", "content": $escapedSystem},
+                    {"role": "user", "content": $escapedPrompt}
+                  ]
+                }
+            """.trimIndent()
+
+            connection.outputStream.use { os ->
+                val input = jsonInputString.toByteArray(charset("utf-8"))
+                os.write(input, 0, input.size)
+            }
+
+            if (connection.responseCode == 200) {
+                val responseText = connection.inputStream.use { stream ->
+                    stream.bufferedReader().use { it.readText() }
+                }.trim()
+
+                val map = com.google.gson.Gson().fromJson(responseText, Map::class.java)
+                val choices = map["choices"] as? List<*>
+                if (!choices.isNullOrEmpty()) {
+                    val choice = choices[0] as? Map<*, *>
+                    val message = choice?.get("message") as? Map<*, *>
+                    val content = (message?.get("content") as? String)?.trim()
+                    if (!content.isNullOrBlank()) return content
+                }
+            }
+            null
+        } catch (e: Exception) {
+            Log.e("AiAssistant", "Error en Groq API: ${e.message}")
+            null
+        } finally {
+            connection?.disconnect()
+        }
     }
 
     private fun buildPrompt(prompt: String): String {

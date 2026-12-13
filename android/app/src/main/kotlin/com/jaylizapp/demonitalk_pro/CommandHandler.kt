@@ -218,6 +218,17 @@ class CommandHandler(private val context: Context) {
             }
         }
 
+        val isReadScreenCommand = normalizedText == "lee" || normalizedText == "leelo" || normalizedText == "leer" ||
+                normalizedText == "lee esto" || normalizedText == "lee la pantalla" ||
+                normalizedText == "lee el pdf" || normalizedText == "lee lo seleccionado" ||
+                normalizedText == "lee texto" || normalizedText == "leer pantalla" ||
+                normalizedText.startsWith("lee ") || normalizedText.startsWith("leelo ") ||
+                normalizedText.startsWith("leer ")
+        if (isReadScreenCommand) {
+            internalListener?.invoke("internal_read_screen")
+            return true
+        }
+
         val repeatPrefixes = listOf(
             "diles a ", "diles que ", "dile a ", "dile que ",
             "diles ", "dile ", "di que ", "di ", "repite ", "repetir "
@@ -289,8 +300,9 @@ class CommandHandler(private val context: Context) {
                 return true
             }
 
-            "silencio", "cállate", "callate", "desactivar escucha", "para de escuchar", "deja de escuchar", "deja de oir", "detente" -> {
-                internalListener?.invoke("internal_stop")
+            "silencio", "cállate", "callate", "desactivar escucha", "para de escuchar", "deja de escuchar", "deja de oir", "detente",
+            "stop", "para de leer", "deja de leer", "para la lectura", "detener lectura", "cancela lectura", "silenciar" -> {
+                internalListener?.invoke("internal_stop_speech")
                 return true
             }
 

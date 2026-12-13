@@ -182,6 +182,82 @@ class DemoniAccessibilityService : AccessibilityService() {
     fun performHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
     fun performRecents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
 
+    fun readScreenText(): String {
+        val rootNode = rootInActiveWindow ?: return ""
+
+        val selectedText = findSelectedText(rootNode)
+        if (selectedText.isNotEmpty()) {
+            Log.d(TAG, "Texto seleccionado detectado en pantalla: $selectedText")
+            return selectedText
+        }
+
+        val textBuilder = StringBuilder()
+        collectTextFromNode(rootNode, textBuilder, mutableSetOf())
+        return textBuilder.toString().trim()
+    }
+
+    private fun findSelectedText(node: AccessibilityNodeInfo): String {
+        try {
+            if (!node.isVisibleToUser) return ""
+            val selStart = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN_MR2) {
+                node.textSelectionStart
+            } else -1
+            val selEnd = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN_MR2) {
+                node.textSelectionEnd
+            } else -1
+            if (selStart >= 0 && selEnd > selStart) {
+                val text = node.text?.toString() ?: ""
+                val start = selStart.coerceIn(0, text.length)
+                val end = selEnd.coerceIn(start, text.length)
+                val selected = text.substring(start, end).trim()
+                if (selected.isNotEmpty()) return selected
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val result = findSelectedText(child)
+                if (result.isNotEmpty()) return result
+            }
+        } catch (_: Exception) {}
+        return ""
+    }
+
+    private fun collectTextFromNode(node: AccessibilityNodeInfo, sb: StringBuilder, visitedTexts: MutableSet<String>) {
+        try {
+            if (!node.isVisibleToUser) return
+
+            val text = node.text?.toString()?.trim()
+            val desc = node.contentDescription?.toString()?.trim()
+
+            val contentToRead = when {
+                !text.isNullOrEmpty() && text.length > 1 -> text
+                !desc.isNullOrEmpty() && desc.length > 1 -> desc
+                else -> null
+            }
+
+            if (contentToRead != null && visitedTexts.add(contentToRead)) {
+                if (!isSystemNoiseText(contentToRead)) {
+                    sb.append(contentToRead)
+                    if (!contentToRead.endsWith(".") && !contentToRead.endsWith("?") && !contentToRead.endsWith("!")) {
+                        sb.append(". ")
+                    } else {
+                        sb.append(" ")
+                    }
+                }
+            }
+
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                collectTextFromNode(child, sb, visitedTexts)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun isSystemNoiseText(text: String): Boolean {
+        val lower = text.lowercase(Locale.getDefault())
+        return lower.matches(Regex("""^\d{1,2}:\d{2}$""")) ||
+                lower == "batería" || lower == "wifi" || lower == "sin señal"
+    }
+
     fun scrollUp(): Boolean {
         val root = rootInActiveWindow
         if (root != null && performScrollOnNode(root, scrollForward = false)) {
