@@ -201,7 +201,7 @@ class NativeBridge {
       final Map raw = await platform.invokeMethod('getAiSettings');
       return Map<String, dynamic>.from(raw);
     } catch (_) {
-      return {'aiEnabled': true, 'instructions': '', 'memory': '', 'groqApiKey': ''};
+      return {'aiEnabled': true, 'instructions': '', 'memory': '', 'groqApiKey': '', 'aiModel': 'groq-qwen-27b', 'groqCustomModel': 'qwen/qwen3.8-27b'};
     }
   }
 
@@ -210,6 +210,8 @@ class NativeBridge {
     required String instructions,
     required String memory,
     String groqApiKey = '',
+    String aiModel = 'groq-qwen-27b',
+    String groqCustomModel = '',
   }) async {
     try {
       final bool result = await platform.invokeMethod('saveAiSettings', {
@@ -217,6 +219,8 @@ class NativeBridge {
         'instructions': instructions,
         'memory': memory,
         'groqApiKey': groqApiKey,
+        'aiModel': aiModel,
+        'groqCustomModel': groqCustomModel,
       });
       return result;
     } catch (_) {
@@ -1222,16 +1226,29 @@ class _CommandScreenState extends State<CommandScreen> {
     final ai = await NativeBridge.getAiSettings();
     if (!mounted) return;
     bool aiEnabled = ai['aiEnabled'] ?? true;
+    String selectedModel = ai['aiModel'] ?? 'groq-qwen-27b';
     final instructionsController = TextEditingController(text: ai['instructions'] ?? '');
     final memoryController = TextEditingController(text: ai['memory'] ?? '');
+    final groqKeyController = TextEditingController(text: ai['groqApiKey'] ?? '');
+    final groqCustomModelController = TextEditingController(
+      text: (ai['groqCustomModel'] ?? '').toString().isNotEmpty ? ai['groqCustomModel'] : 'qwen/qwen3.8-27b',
+    );
+    bool showApiKey = false;
 
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (context, setDialogState) => AlertDialog(
-          title: const Text(
-            "CEREBRO Y MEMORIA IA",
-            style: TextStyle(color: _DemoniTalkAppState.demoniPurple, fontWeight: FontWeight.w900),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          title: Row(
+            children: const [
+              Icon(Icons.psychology, color: _DemoniTalkAppState.demoniPurple, size: 28),
+              SizedBox(width: 10),
+              Text(
+                "CONFIGURACIÓN DE IA",
+                style: TextStyle(color: _DemoniTalkAppState.demoniPurple, fontWeight: FontWeight.w900, fontSize: 16),
+              ),
+            ],
           ),
           content: SingleChildScrollView(
             child: Column(
@@ -1240,50 +1257,142 @@ class _CommandScreenState extends State<CommandScreen> {
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  title: const Text("Respuestas de IA", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  activeColor: _DemoniTalkAppState.demoniPurple,
+                  title: const Text("Respuesta conversacional de IA", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
+                  subtitle: const Text("Responde preguntas en cualquier modo (Amarillo/Azul/Verde)", style: TextStyle(fontSize: 10, color: Colors.grey)),
                   value: aiEnabled,
                   onChanged: (val) => setDialogState(() => aiEnabled = val),
                 ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.all(8),
-                  decoration: BoxDecoration(
-                    color: _DemoniTalkAppState.demoniPurple.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(8),
+                const SizedBox(height: 10),
+                const Text("MOTOR Y MODELO DE IA", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const SizedBox(height: 6),
+                DropdownButtonFormField<String>(
+                  value: selectedModel,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
-                  child: Row(
-                    children: const [
-                      Icon(Icons.auto_awesome, color: _DemoniTalkAppState.demoniPurple, size: 18),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          "MOTOR IA: Pollinations (Gratuito / Sin API key)",
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: _DemoniTalkAppState.demoniPurple,
-                            fontWeight: FontWeight.bold,
-                          ),
+                  items: const [
+                    DropdownMenuItem(
+                      value: "groq-qwen-27b",
+                      child: Text("⚡ Groq: Qwen (qwen/qwen3.8-27b)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                    DropdownMenuItem(
+                      value: "groq-llama3-8b",
+                      child: Text("⚡ Groq: Llama 3.1 8B Instant", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                    DropdownMenuItem(
+                      value: "groq-llama3-70b",
+                      child: Text("⚡ Groq: Llama 3.3 70B Versatile", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                    DropdownMenuItem(
+                      value: "groq-mixtral",
+                      child: Text("⚡ Groq: Mixtral 8x7B", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    ),
+                    DropdownMenuItem(
+                      value: "groq-custom",
+                      child: Text("✏️ Groq: Modelo personalizado...", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: _DemoniTalkAppState.demoniPurple)),
+                    ),
+                    DropdownMenuItem(
+                      value: "pollinations-openai",
+                      child: Text("🌐 Pollinations: GPT-4o mini (Gratis sin Key)", style: TextStyle(fontSize: 12)),
+                    ),
+                    DropdownMenuItem(
+                      value: "pollinations-deepseek",
+                      child: Text("🌐 Pollinations: DeepSeek V3 (Gratis sin Key)", style: TextStyle(fontSize: 12)),
+                    ),
+                    DropdownMenuItem(
+                      value: "pollinations-mistral",
+                      child: Text("🌐 Pollinations: Mistral (Gratis sin Key)", style: TextStyle(fontSize: 12)),
+                    ),
+                    DropdownMenuItem(
+                      value: "pollinations-grok",
+                      child: Text("🌐 Pollinations: xAI Grok (Gratis sin Key)", style: TextStyle(fontSize: 12)),
+                    ),
+                  ],
+                  onChanged: (val) {
+                    if (val != null) {
+                      setDialogState(() => selectedModel = val);
+                    }
+                  },
+                ),
+                if (selectedModel.startsWith("groq-")) ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: groqCustomModelController,
+                    style: const TextStyle(fontSize: 12),
+                    decoration: InputDecoration(
+                      labelText: "ID del Modelo Groq (ej. qwen/qwen3.8-27b)",
+                      hintText: "ej. qwen/qwen3.8-27b o llama-3.1-8b-instant",
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 14),
+                const Text("CLAVE API DE GROQ (RECOMENDADO)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: _DemoniTalkAppState.demoniPurple)),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: groqKeyController,
+                  obscureText: !showApiKey,
+                  style: const TextStyle(fontSize: 12),
+                  decoration: InputDecoration(
+                    labelText: "Groq API Key (gsk_...)",
+                    hintText: "gsk_...",
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: Icon(showApiKey ? Icons.visibility_off : Icons.visibility, size: 18),
+                          onPressed: () => setDialogState(() => showApiKey = !showApiKey),
                         ),
-                      ),
-                    ],
+                        IconButton(
+                          icon: const Icon(Icons.content_paste, size: 18),
+                          onPressed: () async {
+                            final data = await Clipboard.getData('text/plain');
+                            if (data?.text != null) {
+                              groqKeyController.text = data!.text!.trim();
+                              _showSnackBar("Clave pegada desde el portapapeles");
+                            }
+                          },
+                        ),
+                      ],
+                    ),
                   ),
                 ),
-                const SizedBox(height: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 12),
+                  child: Text(
+                    groqKeyController.text.trim().isEmpty
+                        ? "💡 Sin clave Groq: La app usará Pollinations (gratis sin key) automáticamente."
+                        : "✅ Clave de Groq activa. Respuesta ultra-rápida habilitada.",
+                    style: TextStyle(
+                      fontSize: 10,
+                      fontWeight: FontWeight.bold,
+                      color: groqKeyController.text.trim().isEmpty ? Colors.amber.shade800 : Colors.green,
+                    ),
+                  ),
+                ),
                 TextField(
                   controller: instructionsController,
                   maxLines: 2,
-                  decoration: const InputDecoration(
-                    labelText: "Pautas / Instrucciones",
-                    hintText: "ej. Háblame de tú, llámame Jefe...",
+                  style: const TextStyle(fontSize: 12),
+                  decoration: InputDecoration(
+                    labelText: "Instrucciones de Personalidad",
+                    hintText: "ej. Sé sarcástico, responde en una sola frase...",
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
                 const SizedBox(height: 12),
                 TextField(
                   controller: memoryController,
                   maxLines: 3,
-                  decoration: const InputDecoration(
-                    labelText: "Memoria guardada",
-                    hintText: "ej. • Mi cumpleaños es el 15 de marzo...",
+                  style: const TextStyle(fontSize: 12),
+                  decoration: InputDecoration(
+                    labelText: "Memoria Guardada de la IA",
+                    hintText: "ej. • Mi nombre es Pepe\n• Me gusta el fútbol...",
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                 ),
               ],
@@ -1294,18 +1403,26 @@ class _CommandScreenState extends State<CommandScreen> {
               onPressed: () => Navigator.pop(ctx),
               child: const Text("CANCELAR"),
             ),
-            TextButton(
+            ElevatedButton(
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _DemoniTalkAppState.demoniPurple,
+                foregroundColor: Colors.white,
+                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+              ),
               onPressed: () async {
                 await NativeBridge.saveAiSettings(
                   aiEnabled: aiEnabled,
                   instructions: instructionsController.text.trim(),
                   memory: memoryController.text.trim(),
+                  groqApiKey: groqKeyController.text.trim(),
+                  aiModel: selectedModel,
+                  groqCustomModel: groqCustomModelController.text.trim(),
                 );
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);
-                _showSnackBar("Configuración IA guardada 😈");
+                _showSnackBar("Configuración de IA guardada 😈");
               },
-              child: const Text("GUARDAR", style: TextStyle(color: _DemoniTalkAppState.demoniPurple, fontWeight: FontWeight.bold)),
+              child: const Text("GUARDAR", style: TextStyle(fontWeight: FontWeight.bold)),
             ),
           ],
         ),

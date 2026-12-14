@@ -385,15 +385,13 @@ class FloatingButtonService : Service() {
                         return@withContext
                     }
 
-                    if (repository.isSecretMode()) {
-                        val promptForAi = cleanPromptForAi(lowerText)
-                        if (promptForAi.isNotEmpty() && aiAssistant.isAiAvailable()) {
-                            Log.i("DemoniTalk", "Pregunta reconocida en Modo Secreto; enviando a la IA")
-                            processWithAiAndSpeak(promptForAi)
-                            return@withContext
-                        }
-                    } else {
-                        Log.i("DemoniTalk", "Comando no reconocido. Conversador/IA omitido por no estar en modo secreto.")
+                    val promptForAi = cleanPromptForAi(lowerText)
+                    if (promptForAi.isNotEmpty() && aiAssistant.isAiAvailable()) {
+                        Log.i("DemoniTalk", "Pregunta no comando detectada; enviando a la IA")
+                        processWithAiAndSpeak(promptForAi)
+                        return@withContext
+                    } else if (promptForAi.isNotEmpty()) {
+                        Log.w("DemoniTalk", "Pregunta no enviada: la IA está desactivada en ajustes")
                         isWaitingForCommandAfterWake = false
                         if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
                             scheduleListeningRestart(500)
@@ -504,10 +502,6 @@ class FloatingButtonService : Service() {
 
     private fun processWithAiAndSpeak(prompt: String) {
         if (isServiceDestroyed) return
-        if (!repository.isSecretMode()) {
-            Log.i("DemoniTalk", "Omitiendo respuesta de IA/Conversador porque el modo secreto está desactivado.")
-            return
-        }
 
         speechManager.stopListening()
 
@@ -529,10 +523,9 @@ class FloatingButtonService : Service() {
                 val finalSpeech = if (cleanSpeech.isNotEmpty()) {
                     cleanSpeech
                 } else {
-                    Log.w("DemoniTalk", "La respuesta de IA quedó vacía al preparar el texto para TTS")
-                    "No recibí una respuesta válida de la IA. Repite la pregunta."
+                    aiReply.trim()
                 }
-                Log.i("DemoniTalk", "Respuesta de IA recibida; enviando texto al altavoz TTS")
+                Log.i("DemoniTalk", "Respuesta de IA recibida; enviando texto al altavoz TTS: '$finalSpeech'")
 
                 withContext(Dispatchers.Main) {
                     if (!isServiceDestroyed) {

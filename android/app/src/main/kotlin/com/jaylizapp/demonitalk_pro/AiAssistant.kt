@@ -25,42 +25,73 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
             return null
         }
 
+        val selectedModel = repository.getAiModel()
         val groqKey = repository.getGroqApiKey().trim()
+        val customModel = repository.getGroqCustomModel().trim()
+
+        var groqModelCode = when {
+            selectedModel == "groq-qwen-27b" -> if (customModel.isNotEmpty()) customModel else "qwen/qwen3.8-27b"
+            selectedModel == "groq-custom" && customModel.isNotEmpty() -> customModel
+            selectedModel == "groq-llama3-70b" -> "llama-3.3-70b-versatile"
+            selectedModel == "groq-mixtral" -> "mixtral-8x7b-32768"
+            selectedModel == "groq-llama3-8b" -> "llama-3.1-8b-instant"
+            customModel.isNotEmpty() -> customModel
+            else -> "qwen/qwen3.8-27b"
+        }
+
+        if (groqModelCode.startsWith("gwen/")) {
+            groqModelCode = groqModelCode.replaceFirst("gwen/", "qwen/")
+        }
+
         if (groqKey.isNotEmpty()) {
-            val groqResponse = fetchGroqAi(prompt, groqKey)
+            Log.d("AiAssistant", "Consultando API de Groq con modelo: $groqModelCode")
+            val groqResponse = fetchGroqAi(prompt, groqKey, groqModelCode)
             if (!groqResponse.isNullOrEmpty()) {
-                Log.d("AiAssistant", "Respuesta obtenida via Groq API: $groqResponse")
+                Log.d("AiAssistant", "Respuesta obtenida via Groq API ($groqModelCode): $groqResponse")
                 return groqResponse
             }
+            Log.w("AiAssistant", "Groq API ($groqModelCode) no devolvió respuesta. Cayendo automáticamente a Pollinations.ai...")
+        } else {
+            Log.i("AiAssistant", "Sin API key de Groq. Usando Pollinations gratis automáticamente.")
         }
 
         val finalPrompt = buildPrompt(prompt)
 
-        // Try POST with models: openai, deepseek, mistral, unity, grok
-        val models = listOf("openai", "deepseek", "mistral", "unity", "grok")
-        for (model in models) {
+        val targetPollinationsModel = if (selectedModel.startsWith("pollinations-")) {
+            selectedModel.removePrefix("pollinations-")
+        } else {
+            "openai"
+        }
+
+        val primaryRes = fetchPollinationsPost(finalPrompt, targetPollinationsModel)
+        if (!primaryRes.isNullOrEmpty()) {
+            Log.d("AiAssistant", "Respuesta obtenida via Pollinations POST ($targetPollinationsModel): $primaryRes")
+            return primaryRes
+        }
+
+        val fallbackModels = listOf("openai", "deepseek", "mistral", "grok", "unity")
+        for (model in fallbackModels) {
+            if (model == targetPollinationsModel) continue
             val resPost = fetchPollinationsPost(finalPrompt, model)
             if (!resPost.isNullOrEmpty()) {
-                Log.d("AiAssistant", "Respuesta obtenida via POST (model=$model): $resPost")
+                Log.d("AiAssistant", "Respuesta obtenida via Pollinations POST ($model): $resPost")
                 return resPost
             }
         }
 
-        // Fallback to GET across multiple models
-        val getModels = listOf("openai", "mistral", "deepseek")
-        for (model in getModels) {
+        for (model in listOf("openai", "mistral", "deepseek")) {
             val resGet = fetchPollinationsGet(finalPrompt, model)
             if (!resGet.isNullOrEmpty()) {
-                Log.d("AiAssistant", "Respuesta obtenida via GET (model=$model): $resGet")
+                Log.d("AiAssistant", "Respuesta obtenida via Pollinations GET ($model): $resGet")
                 return resGet
             }
         }
 
-        Log.w("AiAssistant", "Todos los métodos y modelos de IA fallaron.")
+        Log.w("AiAssistant", "Todos los motores de IA fallaron.")
         return null
     }
 
-    internal fun fetchGroqAi(prompt: String, apiKey: String): String? {
+    internal fun fetchGroqAi(prompt: String, apiKey: String, modelCode: String = "llama-3.1-8b-instant"): String? {
         var connection: HttpURLConnection? = null
         return try {
             val url = URL("https://api.groq.com/openai/v1/chat/completions")
@@ -83,7 +114,7 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
             val escapedSystem = com.google.gson.Gson().toJson(systemMessage)
             val jsonInputString = """
                 {
-                  "model": "llama-3.1-8b-instant",
+                  "model": "$modelCode",
                   "messages": [
                     {"role": "system", "content": $escapedSystem},
                     {"role": "user", "content": $escapedPrompt}
@@ -101,14 +132,16 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
                     stream.bufferedReader().use { it.readText() }
                 }.trim()
 
-                val map = com.google.gson.Gson().fromJson(responseText, Map::class.java)
-                val choices = map["choices"] as? List<*>
-                if (!choices.isNullOrEmpty()) {
-                    val choice = choices[0] as? Map<*, *>
-                    val message = choice?.get("message") as? Map<*, *>
-                    val content = (message?.get("content") as? String)?.trim()
-                    if (!content.isNullOrBlank()) return content
-                }
+                try {
+                    val map: Map<*, *>? = com.google.gson.Gson().fromJson(responseText, Map::class.java) as? Map<*, *>
+                    val choicesList = map?.get("choices") as? List<*>
+                    if (choicesList != null && choicesList.isNotEmpty()) {
+                        val firstChoice = choicesList[0] as? Map<*, *>
+                        val messageMap = firstChoice?.get("message") as? Map<*, *>
+                        val contentStr = messageMap?.get("content")?.toString()?.trim()
+                        if (!contentStr.isNullOrBlank()) return contentStr
+                    }
+                } catch (_: Exception) {}
             }
             null
         } catch (e: Exception) {

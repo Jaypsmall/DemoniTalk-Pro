@@ -155,6 +155,8 @@ class MainActivity : FlutterActivity() {
                             "instructions" to repository.getAiInstructions(),
                             "memory" to repository.getAiMemory(),
                             "groqApiKey" to repository.getGroqApiKey(),
+                            "aiModel" to repository.getAiModel(),
+                            "groqCustomModel" to repository.getGroqCustomModel(),
                             "wakeResponses" to repository.getWakeWordResponses()
                         )
                     )
@@ -165,11 +167,15 @@ class MainActivity : FlutterActivity() {
                     val instructions = call.argument<String>("instructions") ?: ""
                     val memory = call.argument<String>("memory") ?: ""
                     val groqApiKey = call.argument<String>("groqApiKey") ?: ""
+                    val aiModel = call.argument<String>("aiModel") ?: "groq-llama3-8b"
+                    val groqCustomModel = call.argument<String>("groqCustomModel") ?: ""
                     val rawWakeList = call.argument<List<Any>>("wakeResponses")
                     repository.saveAiEnabled(aiEnabled)
                     repository.saveAiInstructions(instructions)
                     repository.saveAiMemory(memory)
                     repository.saveGroqApiKey(groqApiKey)
+                    repository.saveAiModel(aiModel)
+                    repository.saveGroqCustomModel(groqCustomModel)
                     if (rawWakeList != null) {
                         val stringList = rawWakeList.map { x: Any -> x.toString() }
                         repository.saveWakeWordResponses(stringList)

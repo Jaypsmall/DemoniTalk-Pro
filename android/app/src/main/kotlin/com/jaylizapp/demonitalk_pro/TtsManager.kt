@@ -106,18 +106,19 @@ class TtsManager(private val context: Context) {
     fun cleanTextForSpeech(text: String): String {
         if (text.isBlank()) return ""
 
-        return text
+        val cleaned = text
             // 1. Eliminar etiquetas internas y comandos
             .replace(Regex("""\[CMD:.+?]""", RegexOption.IGNORE_CASE), "")
             .replace(Regex("""\[REMEMBER:.+?]""", RegexOption.IGNORE_CASE), "")
-            // 2. Eliminar emojis, símbolos, comillas curvas/normales y signos de puntuación que confunden al TTS
-            .replace(Regex("""[\uD83C-\uDBFF\uDC00-\uDFFF\u2600-\u27BF\u1F300-\u1F9FF]"""), "")
-            .replace(Regex("""[🚀😈🤖⚡🔥✨👍•\-*#_–—¿?¡!,;:.„“”‘’«»'"]"""), " ")
-            // 3. Eliminar palabras de puntuación dictadas por LLMs ("punto", "punto y raya", "coma")
-            .replace(Regex("""\b(punto y coma|punto y raya|punto final|coma|dos puntos|punto)\b""", RegexOption.IGNORE_CASE), "")
+            // 2. Eliminar emojis y símbolos especiales sin romper acentos ni puntuación natural
+            .replace(Regex("""[\p{So}\p{Cn}]"""), "")
+            // 3. Eliminar caracteres de formato Markdown (*, #, _, `, ~)
+            .replace(Regex("""[*#_`~]"""), "")
             // 4. Normalizar espacios múltiples
             .replace(Regex("""\s+"""), " ")
             .trim()
+
+        return if (cleaned.isNotEmpty()) cleaned else text.trim()
     }
 
     fun speakText(textToSpeak: String, onStartCallback: (() -> Unit)? = null, onDoneCallback: (() -> Unit)? = null) {
