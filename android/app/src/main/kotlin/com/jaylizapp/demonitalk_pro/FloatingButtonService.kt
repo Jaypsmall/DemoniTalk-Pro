@@ -172,6 +172,15 @@ class FloatingButtonService : Service() {
             mainHandler.post {
                 if (isServiceDestroyed) return@post
                 when (action) {
+                    "internal_stop_speech" -> {
+                        stopPendingRestart()
+                        ttsManager.stopSpeaking()
+                        if (isContinuousMode || isVigilanceMode) {
+                            scheduleListeningRestart(300)
+                        } else {
+                            updateButtonUI()
+                        }
+                    }
                     "internal_stop" -> stopEverything()
                     "internal_continuous_on", "internal_mode_green" -> {
                         stopPendingRestart()
@@ -212,6 +221,67 @@ class FloatingButtonService : Service() {
                             startActivity(intent)
                         } catch (e: Exception) {
                             Log.e("FloatingButtonService", "Error abriendo Secret Mode: ${e.message}")
+                        }
+                    }
+
+                    "internal_read_screen" -> {
+                        val service = DemoniAccessibilityService.instance
+                        if (service != null) {
+                            val screenText = service.readScreenText()
+                            if (screenText.isNotEmpty()) {
+                                Log.i("DemoniTalk", "📖 Leyendo texto de pantalla/PDF (${screenText.length} caracteres)")
+                                stopPendingRestart()
+                                speechManager.stopListening()
+                                ttsManager.speakText(
+                                    textToSpeak = screenText,
+                                    onStartCallback = {
+                                        stopPendingRestart()
+                                        speechManager.stopListening()
+                                    },
+                                    onDoneCallback = {
+                                        if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                            scheduleListeningRestart(500)
+                                        } else {
+                                            updateButtonUI()
+                                        }
+                                    }
+                                )
+                            } else {
+                                ttsManager.speakText("No encontré ningún texto para leer en la pantalla.")
+                            }
+                        } else {
+                            ttsManager.speakText("Activa el servicio de accesibilidad de DemoniTalk para que pueda leer tu pantalla o PDF.")
+                        }
+                    }
+
+                    else -> {
+                        if (action.startsWith("internal_repeat:")) {
+                            val textToSpeak = action.removePrefix("internal_repeat:").trim()
+                            if (textToSpeak.isNotEmpty()) {
+                                Log.i("DemoniTalk", "😈 Demonio repitiendo en 1.5s: '$textToSpeak'")
+                                stopPendingRestart()
+                                speechManager.stopListening()
+                                mainHandler.postDelayed({
+                                    if (!isServiceDestroyed) {
+                                        stopPendingRestart()
+                                        speechManager.stopListening()
+                                        ttsManager.speakText(
+                                            textToSpeak = textToSpeak,
+                                            onStartCallback = {
+                                                stopPendingRestart()
+                                                speechManager.stopListening()
+                                            },
+                                            onDoneCallback = {
+                                                if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                                    scheduleListeningRestart(400)
+                                                } else {
+                                                    updateButtonUI()
+                                                }
+                                            }
+                                        )
+                                    }
+                                }, 1500)
+                            }
                         }
                     }
                 }
@@ -315,13 +385,15 @@ class FloatingButtonService : Service() {
                         return@withContext
                     }
 
-                    val promptForAi = cleanPromptForAi(lowerText)
-                    if (promptForAi.isNotEmpty() && aiAssistant.isAiAvailable()) {
-                        Log.i("DemoniTalk", "Pregunta reconocida; enviando a la IA")
-                        processWithAiAndSpeak(promptForAi)
-                        return@withContext
-                    } else if (promptForAi.isNotEmpty()) {
-                        Log.w("DemoniTalk", "Pregunta no enviada: la IA está desactivada en ajustes")
+                    if (repository.isSecretMode()) {
+                        val promptForAi = cleanPromptForAi(lowerText)
+                        if (promptForAi.isNotEmpty() && aiAssistant.isAiAvailable()) {
+                            Log.i("DemoniTalk", "Pregunta reconocida en Modo Secreto; enviando a la IA")
+                            processWithAiAndSpeak(promptForAi)
+                            return@withContext
+                        }
+                    } else {
+                        Log.i("DemoniTalk", "Comando no reconocido. Conversador/IA omitido por no estar en modo secreto.")
                         isWaitingForCommandAfterWake = false
                         if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
                             scheduleListeningRestart(500)
@@ -357,6 +429,7 @@ class FloatingButtonService : Service() {
         cancelWakeTimeout()
         stopPendingRestart()
         speechManager.stopListening()
+        ttsManager.stopSpeaking()
         updateButtonUI()
     }
 
@@ -431,6 +504,10 @@ class FloatingButtonService : Service() {
 
     private fun processWithAiAndSpeak(prompt: String) {
         if (isServiceDestroyed) return
+        if (!repository.isSecretMode()) {
+            Log.i("DemoniTalk", "Omitiendo respuesta de IA/Conversador porque el modo secreto está desactivado.")
+            return
+        }
 
         speechManager.stopListening()
 
@@ -536,6 +613,7 @@ class FloatingButtonService : Service() {
         isWaitingForCommandAfterWake = false
 
         if (::speechManager.isInitialized) speechManager.destroy()
+        if (::commandHandler.isInitialized) commandHandler.destroy()
         if (::ttsManager.isInitialized) ttsManager.destroy()
         if (::uiManager.isInitialized) uiManager.destroy()
 

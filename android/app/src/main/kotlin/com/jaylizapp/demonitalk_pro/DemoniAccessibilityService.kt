@@ -24,11 +24,7 @@ import java.util.Locale
 
 class DemoniAccessibilityService : AccessibilityService() {
 
-    private lateinit var dualSpeechManager: DualSpeechManager
-    private lateinit var commandHandler: CommandHandler
-    private lateinit var repository: CommandRepository
     private val mainHandler = Handler(Looper.getMainLooper())
-    private var isListening = false
 
     private var windowManager: WindowManager? = null
     private var gridOverlay: FrameLayout? = null
@@ -47,56 +43,12 @@ class DemoniAccessibilityService : AccessibilityService() {
     override fun onServiceConnected() {
         super.onServiceConnected()
         instance = this
-        commandHandler = CommandHandler(this)
-        repository = CommandRepository(this)
-        dualSpeechManager = DualSpeechManager(
-            context = this,
-            repository = repository,
-            onReady = { },
-            onSpeechResults = { text ->
-                if (text.isNotBlank()) {
-                    commandHandler.execute(text, repository.loadCommands())
-                }
-            },
-            onErrorRestart = { },
-            isModeActive = { isListening },
-            onPartialSpeechResults = null
-        )
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         Log.d(TAG, "Accessibility Service Connected")
     }
 
-    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        val action = intent?.action
-        when (action) {
-            "ACTION_START_LISTENING" -> startListening()
-            "ACTION_STOP_LISTENING" -> stopListening()
-        }
-        return super.onStartCommand(intent, flags, startId)
-    }
-
-    private fun startListening() {
-        mainHandler.post {
-            if (isListening) return@post
-            try {
-                isListening = true
-                dualSpeechManager.startListening()
-            } catch (e: Exception) {
-                Log.e(TAG, "Error starting accessibility listening", e)
-            }
-        }
-    }
-
-    private fun stopListening() {
-        mainHandler.post {
-            isListening = false
-            try { dualSpeechManager.stopListening() } catch (_: Exception) {}
-        }
-    }
-
     override fun onUnbind(intent: Intent?): Boolean {
         hideOverlays()
-        try { dualSpeechManager.destroy() } catch (_: Exception) {}
         instance = null
         return super.onUnbind(intent)
     }
@@ -229,6 +181,82 @@ class DemoniAccessibilityService : AccessibilityService() {
     fun performBack(): Boolean = performGlobalAction(GLOBAL_ACTION_BACK)
     fun performHome(): Boolean = performGlobalAction(GLOBAL_ACTION_HOME)
     fun performRecents(): Boolean = performGlobalAction(GLOBAL_ACTION_RECENTS)
+
+    fun readScreenText(): String {
+        val rootNode = rootInActiveWindow ?: return ""
+
+        val selectedText = findSelectedText(rootNode)
+        if (selectedText.isNotEmpty()) {
+            Log.d(TAG, "Texto seleccionado detectado en pantalla: $selectedText")
+            return selectedText
+        }
+
+        val textBuilder = StringBuilder()
+        collectTextFromNode(rootNode, textBuilder, mutableSetOf())
+        return textBuilder.toString().trim()
+    }
+
+    private fun findSelectedText(node: AccessibilityNodeInfo): String {
+        try {
+            if (!node.isVisibleToUser) return ""
+            val selStart = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN_MR2) {
+                node.textSelectionStart
+            } else -1
+            val selEnd = if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.JELLY_BEAN_MR2) {
+                node.textSelectionEnd
+            } else -1
+            if (selStart >= 0 && selEnd > selStart) {
+                val text = node.text?.toString() ?: ""
+                val start = selStart.coerceIn(0, text.length)
+                val end = selEnd.coerceIn(start, text.length)
+                val selected = text.substring(start, end).trim()
+                if (selected.isNotEmpty()) return selected
+            }
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                val result = findSelectedText(child)
+                if (result.isNotEmpty()) return result
+            }
+        } catch (_: Exception) {}
+        return ""
+    }
+
+    private fun collectTextFromNode(node: AccessibilityNodeInfo, sb: StringBuilder, visitedTexts: MutableSet<String>) {
+        try {
+            if (!node.isVisibleToUser) return
+
+            val text = node.text?.toString()?.trim()
+            val desc = node.contentDescription?.toString()?.trim()
+
+            val contentToRead = when {
+                !text.isNullOrEmpty() && text.length > 1 -> text
+                !desc.isNullOrEmpty() && desc.length > 1 -> desc
+                else -> null
+            }
+
+            if (contentToRead != null && visitedTexts.add(contentToRead)) {
+                if (!isSystemNoiseText(contentToRead)) {
+                    sb.append(contentToRead)
+                    if (!contentToRead.endsWith(".") && !contentToRead.endsWith("?") && !contentToRead.endsWith("!")) {
+                        sb.append(". ")
+                    } else {
+                        sb.append(" ")
+                    }
+                }
+            }
+
+            for (i in 0 until node.childCount) {
+                val child = node.getChild(i) ?: continue
+                collectTextFromNode(child, sb, visitedTexts)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun isSystemNoiseText(text: String): Boolean {
+        val lower = text.lowercase(Locale.getDefault())
+        return lower.matches(Regex("""^\d{1,2}:\d{2}$""")) ||
+                lower == "batería" || lower == "wifi" || lower == "sin señal"
+    }
 
     fun scrollUp(): Boolean {
         val root = rootInActiveWindow

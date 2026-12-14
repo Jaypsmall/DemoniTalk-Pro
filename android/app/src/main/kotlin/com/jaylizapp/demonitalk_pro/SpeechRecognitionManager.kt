@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
-import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -32,6 +31,8 @@ class SpeechRecognitionManager(
     private val originalStreamVolumes = mutableMapOf<Int, Int>()
     private var audioMutedByRecognizer = false
     private val mainHandler = Handler(Looper.getMainLooper())
+    private var pendingAudioRestoreRunnable: Runnable? = null
+    private var pendingRestartRunnable: Runnable? = null
     private val streamsToMute = intArrayOf(
         AudioManager.STREAM_SYSTEM,
         AudioManager.STREAM_NOTIFICATION,
@@ -49,6 +50,9 @@ class SpeechRecognitionManager(
             return
         }
 
+        pendingAudioRestoreRunnable?.let(mainHandler::removeCallbacks)
+        pendingAudioRestoreRunnable = null
+
         try {
             if (!audioMutedByRecognizer) {
                 for (stream in streamsToMute) {
@@ -57,9 +61,6 @@ class SpeechRecognitionManager(
                             originalStreamVolumes[stream] = audioManager.getStreamVolume(stream)
                         }
                         audioManager.setStreamVolume(stream, 0, 0)
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                            audioManager.adjustStreamVolume(stream, AudioManager.ADJUST_MUTE, 0)
-                        }
                     } catch (_: Exception) {}
                 }
                 audioMutedByRecognizer = true
@@ -70,42 +71,31 @@ class SpeechRecognitionManager(
     }
 
     private fun restoreRecognitionAudio(force: Boolean) {
-        if (!force && isModeActive()) {
-            return
-        }
+        if (!force && isModeActive()) return
 
-        try {
-            for (stream in streamsToMute) {
-                try {
-                    audioManager.adjustStreamVolume(stream, AudioManager.ADJUST_UNMUTE, 0)
-                } catch (_: Exception) {}
+        val volumesToRestore = originalStreamVolumes.toMap()
+        originalStreamVolumes.clear()
+        audioMutedByRecognizer = false
+
+        volumesToRestore.forEach { (stream, volume) ->
+            try {
+                // Restore only the levels we changed; preserve any pre-existing mute.
+                audioManager.setStreamVolume(stream, volume, 0)
+            } catch (e: Exception) {
+                Log.d("SpeechRecManager", "Error restaurando volumen del stream $stream: ${e.message}")
             }
-
-            val volumesToRestore = originalStreamVolumes.toMap()
-            originalStreamVolumes.clear()
-            audioMutedByRecognizer = false
-
-            mainHandler.postDelayed({
-                val keys = volumesToRestore.keys.toList()
-                var idx = 0
-                while (idx < keys.size) {
-                    val stream = keys[idx]
-                    val vol = volumesToRestore[stream]
-                    if (vol != null) {
-                        try {
-                            audioManager.setStreamVolume(stream, vol, 0)
-                        } catch (_: Exception) {}
-                    }
-                    idx++
-                }
-            }, 500)
-        } catch (e: Exception) {
-            Log.d("SpeechRecManager", "Error restaurando audio de reconocimiento: ${e.message}")
         }
     }
 
-    private var preferOnDevice = true
-    private var pendingRestartRunnable: Runnable? = null
+    private fun scheduleRecognitionAudioRestore(delayMs: Long = 900L) {
+        pendingAudioRestoreRunnable?.let(mainHandler::removeCallbacks)
+        val restore = Runnable {
+            pendingAudioRestoreRunnable = null
+            restoreRecognitionAudio(force = true)
+        }
+        pendingAudioRestoreRunnable = restore
+        mainHandler.postDelayed(restore, delayMs)
+    }
 
     private fun safeRestart(delayMs: Long = 400L) {
         val r = pendingRestartRunnable
@@ -124,60 +114,66 @@ class SpeechRecognitionManager(
         mainHandler.postDelayed(runnable, delayMs)
     }
 
-    private fun setupSpeechRecognizer() {
-        if (speechRecognizer != null) return
+    private fun setupSpeechRecognizer(): Boolean {
+        if (speechRecognizer != null) return true
         if (!SpeechRecognizer.isRecognitionAvailable(context)) {
             Log.e("SpeechRecManager", "Speech Recognition no disponible en este dispositivo")
-            return
+            return false
         }
 
-        try {
-            if (
-                preferOnDevice &&
-                Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                SpeechRecognizer.isOnDeviceRecognitionAvailable(context)
-            ) {
-                try {
-                    speechRecognizer = SpeechRecognizer.createOnDeviceSpeechRecognizer(context)
-                } catch (e: Exception) {
-                    Log.w("SpeechRecManager", "OnDeviceSpeechRecognizer falló, usando estándar: ${e.message}")
-                    speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
-                }
-            } else {
-                speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
-            }
+        return try {
+            // Use Android's configured recognizer, rather than forcing an on-device
+            // service that may not have Spanish language data installed.
+            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
             speechRecognizer?.setRecognitionListener(speechListener)
+            speechRecognizer != null
         } catch (e: Exception) {
             Log.e("SpeechRecManager", "Error creando SpeechRecognizer: ${e.message}", e)
             speechRecognizer = null
+            false
         }
     }
 
     private val speechListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
+            Log.d("SpeechRecManager", "Google Speech listo; escuchando")
             isListening = true
             onReady()
         }
 
-        override fun onBeginningOfSpeech() {}
+        override fun onBeginningOfSpeech() {
+            Log.d("SpeechRecManager", "Google detectó inicio de voz")
+        }
         override fun onRmsChanged(rmsdB: Float) {}
         override fun onBufferReceived(buffer: ByteArray?) {}
 
         override fun onEndOfSpeech() {
-            isListening = false
+            Log.d("SpeechRecManager", "Google detectó fin de voz; esperando transcripción")
+            // The request is still in flight until onResults or onError arrives.
             muteAudio(true)
         }
 
         @SuppressLint("SwitchIntDef")
         override fun onError(error: Int) {
+            if (!isListening && error == SpeechRecognizer.ERROR_CLIENT) {
+                Log.d("SpeechRecManager", "Se ignoró la cancelación intencionada de Google Speech")
+                scheduleRecognitionAudioRestore()
+                return
+            }
+
             if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                Log.d("SpeechRecManager", "Tiempo de silencio o sin coincidencia (Error $error)")
+                val reason = if (error == SpeechRecognizer.ERROR_NO_MATCH) {
+                    "Google no encontró una transcripción (ERROR_NO_MATCH)"
+                } else {
+                    "Google no detectó voz antes del timeout (ERROR_SPEECH_TIMEOUT)"
+                }
+                Log.d("SpeechRecManager", reason)
                 isListening = false
                 if (isModeActive()) {
                     muteAudio(true)
                     safeRestart(300L)
                 } else {
-                    muteAudio(false)
+                    scheduleRecognitionAudioRestore()
                     onErrorStopWaiting()
                 }
                 return
@@ -185,6 +181,8 @@ class SpeechRecognitionManager(
 
             if (error == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS) {
                 Log.e("SpeechRecManager", "Sin permiso de micrófono RECORD_AUDIO. Deteniendo reinicios.")
+                isListening = false
+                scheduleRecognitionAudioRestore()
                 onErrorStopWaiting()
                 return
             }
@@ -205,11 +203,7 @@ class SpeechRecognitionManager(
             if (isModeActive()) {
                 muteAudio(true)
             } else {
-                muteAudio(false)
-            }
-
-            if (error == 12) {
-                preferOnDevice = false
+                scheduleRecognitionAudioRestore()
             }
 
             if (error == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ||
@@ -256,7 +250,7 @@ class SpeechRecognitionManager(
             if (isModeActive()) {
                 muteAudio(true)
             } else {
-                muteAudio(false)
+                scheduleRecognitionAudioRestore()
             }
 
             val matches = results?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
@@ -285,8 +279,8 @@ class SpeechRecognitionManager(
         override fun onEvent(eventType: Int, params: Bundle?) {}
     }
 
-    fun startListening() {
-        if (isListening) return
+    fun startListening(): Boolean {
+        if (isListening) return true
 
         if (ContextCompat.checkSelfPermission(
                 context,
@@ -296,55 +290,48 @@ class SpeechRecognitionManager(
             Log.e("SpeechRecManager", "No hay permiso RECORD_AUDIO concedido.")
             isListening = false
             onErrorStopWaiting()
-            return
+            return false
         }
 
-        try {
-            setupSpeechRecognizer()
-            if (speechRecognizer == null) return
+        if (!setupSpeechRecognizer()) return false
+        val recognizer = speechRecognizer ?: return false
 
-            try { speechRecognizer?.cancel() } catch (_: Exception) {}
-
+        return try {
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es")
+                putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_MINIMUM_LENGTH_MILLIS, 10000)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3500)
-                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000)
-                putExtra("android.speech.extra.DICTATION_MODE", true)
+                // Let the selected recognition provider choose its silence windows.
             }
 
             muteAudio(true)
-            speechRecognizer?.startListening(intent)
             isListening = true
-
+            recognizer.startListening(intent)
+            true
         } catch (e: Exception) {
             Log.e("SpeechRecManager", "Error al iniciar captura de voz: ${e.message}", e)
             isListening = false
-            if (isModeActive()) {
-                muteAudio(true)
-                safeRestart(500L)
-            } else {
-                muteAudio(false)
-            }
+            scheduleRecognitionAudioRestore()
+            false
         }
     }
 
     fun stopListening() {
+        val wasListening = isListening
         isListening = false
         val r = pendingRestartRunnable
         if (r != null) {
             mainHandler.removeCallbacks(r)
         }
         pendingRestartRunnable = null
-        try { speechRecognizer?.cancel() } catch (_: Exception) {}
-        restoreRecognitionAudio(force = true)
+        if (wasListening) {
+            try { speechRecognizer?.cancel() } catch (_: Exception) {}
+        }
+        scheduleRecognitionAudioRestore()
     }
 
     fun resetSpeechRecognizer() {
-        try { speechRecognizer?.cancel() } catch (_: Exception) {}
         try { speechRecognizer?.destroy() } catch (_: Exception) {}
         speechRecognizer = null
         isListening = false
@@ -353,7 +340,7 @@ class SpeechRecognitionManager(
     fun destroy() {
         stopListening()
         resetSpeechRecognizer()
-        restoreRecognitionAudio(force = true)
-        mainHandler.removeCallbacksAndMessages(null)
+        pendingRestartRunnable?.let(mainHandler::removeCallbacks)
+        pendingRestartRunnable = null
     }
 }

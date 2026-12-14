@@ -1,6 +1,8 @@
 import 'dart:convert';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
 import 'conversador_gordo.dart';
 import 'demoni_avatar_widget.dart';
 
