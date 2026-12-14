@@ -1,5 +1,5 @@
 /* =========================================================
-   DEMONITALK PRO ā€” CYBERPUNK / TECH THEME (OPTIMIZED)
+   DEMONITALK PRO — CYBERPUNK / TECH THEME
    ========================================================= */
 
 :root {
@@ -47,7 +47,7 @@ img {
 }
 
 /* =========================================================
-   BACKGROUND EFFECTS (Sin desborde lateral)
+   BACKGROUND EFFECTS
 ========================================================= */
 .background-grid {
   position: fixed;
@@ -82,7 +82,6 @@ img {
   background: rgba(240, 202, 0, 0.08);
 }
 
-/* Container */
 .container {
   width: min(1160px, 92%);
   margin: 0 auto;
@@ -142,6 +141,17 @@ img {
   color: var(--text);
 }
 
+.pro-badge {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--accent-yellow);
+  background: rgba(255, 215, 0, 0.12);
+  border: 1px solid rgba(255, 215, 0, 0.35);
+  padding: 2px 6px;
+  border-radius: 5px;
+  letter-spacing: 0.6px;
+}
+
 .nav-links {
   display: flex;
   align-items: center;
@@ -161,6 +171,12 @@ img {
   color: var(--text);
 }
 
+.nav-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
 .nav-github {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -175,6 +191,27 @@ img {
 }
 
 .nav-github:hover {
+  border-color: var(--accent-red);
+  background: var(--bg-card-hover);
+}
+
+.theme-button {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  color: var(--text);
+  cursor: pointer;
+  font-size: 15px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.theme-button:hover {
   border-color: var(--accent-red);
   background: var(--bg-card-hover);
 }
@@ -288,7 +325,7 @@ img {
 }
 
 /* =========================================================
-   HERO SECTION (Compacto y pegado al navbar)
+   HERO SECTION
 ========================================================= */
 .hero {
   padding: 78px 4% 24px;
@@ -323,14 +360,6 @@ img {
   box-shadow: 0 0 10px var(--accent-red);
 }
 
-.hero h1 {
-  font-size: clamp(36px, 5vw, 60px);
-  font-weight: 800;
-  line-height: 1.08;
-  letter-spacing: -1.5px;
-  margin-bottom: 14px;
-}
-
 .hero-title-stack {
   display: flex;
   flex-direction: column;
@@ -341,28 +370,29 @@ img {
   margin-bottom: 14px;
 }
 
-.title-de,
-.hero-title-stack .title-de {
+.title-de {
   color: var(--accent-red);
   text-shadow: 0 0 22px rgba(255, 32, 32, 0.35);
 }
 
-.title-moni,
-.hero-title-stack .title-moni {
+.title-moni {
   color: var(--accent-yellow);
   text-shadow: 0 0 22px rgba(240, 202, 0, 0.3);
 }
 
-.title-talk,
-.hero-title-stack .title-talk {
+.title-talk {
   color: var(--text);
 }
 
+.title-pro {
+  color: var(--accent-yellow);
+}
+
 .hero-subtitle {
-  font-size: 17px;
+  font-size: 18px;
   color: var(--text);
   margin-bottom: 10px;
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .hero-description {
@@ -529,36 +559,6 @@ img {
 }
 
 /* =========================================================
-   SCREENSHOTS GRID
-========================================================= */
-.screenshots-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr));
-  gap: 20px;
-}
-
-.screenshot-card {
-  background: var(--bg-card);
-  border: 1px solid var(--border);
-  border-radius: 16px;
-  padding: 10px;
-  box-shadow: 0 10px 30px var(--shadow);
-  transition: transform 0.25s ease, border-color 0.25s ease;
-}
-
-.screenshot-card:hover {
-  transform: translateY(-5px);
-  border-color: var(--accent-red);
-}
-
-.screenshot-card img {
-  width: 100%;
-  height: auto;
-  display: block;
-  border-radius: 10px;
-}
-
-/* =========================================================
    FEATURES GRID
 ========================================================= */
 .feature-grid {
@@ -609,6 +609,47 @@ img {
 }
 
 /* =========================================================
+   ACCESSIBILITY SUITE SECTION
+========================================================= */
+.accessibility-panel {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-radius: 20px;
+  padding: 28px;
+}
+
+.accessibility-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
+  gap: 16px;
+}
+
+.accessibility-item {
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 18px;
+  transition: border-color 0.2s ease;
+}
+
+.accessibility-item:hover {
+  border-color: var(--accent-red);
+}
+
+.accessibility-item strong {
+  display: block;
+  font-size: 15px;
+  font-weight: 700;
+  color: var(--text);
+  margin-bottom: 6px;
+}
+
+.accessibility-item p {
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+
+/* =========================================================
    REQUIREMENTS SECTION
 ========================================================= */
 .requirements-section {
@@ -655,7 +696,7 @@ img {
   text-align: center;
   color: var(--text-secondary);
   font-size: 13px;
-  max-width: 700px;
+  max-width: 720px;
   margin: 0 auto;
 }
 
@@ -690,7 +731,28 @@ img {
 }
 
 /* =========================================================
-   RESPONSIVE DESIGN (MĆ³viles y Tablets)
+   LIGHT THEME OVERRIDE
+========================================================= */
+body.light {
+  --bg: #D1D5D8;
+  --bg-card: #FFFFFF;
+  --bg-card-hover: #F3F4F6;
+  --border: #C4C9CE;
+  --text: #111111;
+  --text-secondary: #4B5563;
+  --shadow: rgba(0, 0, 0, 0.18);
+}
+
+body.light .navbar {
+  background: rgba(255, 255, 255, 0.9);
+}
+
+body.light .footer {
+  background: rgba(255, 255, 255, 0.92);
+}
+
+/* =========================================================
+   RESPONSIVE DESIGN
 ========================================================= */
 @media (max-width: 900px) {
   .hero {
@@ -700,29 +762,14 @@ img {
     gap: 18px;
   }
 
-  .status {
-    margin-bottom: 10px;
-  }
-
-  .hero-title-stack {
-    margin-bottom: 10px;
-  }
-
-  .hero-description {
-    margin-bottom: 18px;
-  }
-
-  .hero-buttons {
-    justify-content: center;
-    margin-bottom: 16px;
-  }
-
+  .status,
+  .hero-buttons,
   .hero-tags {
     justify-content: center;
   }
 
-  .hero-image-container {
-    margin-top: 6px;
+  .hero-buttons {
+    margin-bottom: 16px;
   }
 
   .stats {
@@ -730,7 +777,6 @@ img {
     margin: 10px auto 30px;
   }
 
-  /* Ocultar solo los enlaces directos de navegaciĆ³n, NO los del dropdown */
   .nav-links > a {
     display: none;
   }
@@ -770,7 +816,8 @@ img {
     gap: 10px;
   }
 
-  .requirements-section {
-    padding: 26px 16px;
+  .requirements-section,
+  .accessibility-panel {
+    padding: 24px 16px;
   }
 }
