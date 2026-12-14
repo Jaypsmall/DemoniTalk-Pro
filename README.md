@@ -1,12 +1,17 @@
-# 😈 DemoniTalk Pro  ![Kotlin](https://img.shields.io/badge/Kotlin-181717?style=flat&logo=kotlin&logoColor=C81AEE) ![Flutter](https://img.shields.io/badge/Flutter-181717?style=flat&logo=flutter&logoColor=70B9EC) ![Rust](https://img.shields.io/badge/Rust-181717?style=flat&logo=rust&logoColor=FF6000)
+# 😈 DemoniTalk Pro  ![Kotlin](https://img.shields.io/badge/Kotlin-181717?style=icon&logo=kotlin&logoColor=C81AEE) ![Flutter](https://img.shields.io/badge/Flutter-181717?style=icon&logo=flutter&logoColor=70B9EC) ![Rust](https://img.shields.io/badge/Rust-181717?style=icon&logo=rust&logoColor=FF6000) <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/kotlin/kotlin-original.svg" height="30" alt="Kotlin"><a href="https://flutter.dev" target="_blank"><img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/flutter/flutter-original.svg" height="30" alt="Flutter" ><a href="https://www.rust-lang.org" target="_blank"><img src="https://rustacean.net/assets/rustacean-flat-happy.svg" height="30" alt="Rust" ></a>
 
 <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v2.0.2.apk">
-<img src="https://img.shields.io/badge/DOWNLOAD_DEMONITALK_PRO_v2.0.2_APK-181717?style=flat&logo=android&logoColor=green" alt="Download Rust Release">
-</a>
-
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.2_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+  </a>
 <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v2.0.3.apk">
-<img src="https://img.shields.io/badge/DOWNLOAD_DEMONITALK_PRO_v2.0.3_APK-181717?style=flat&logo=android&logoColor=green" alt="Download Rust Release">
-</a>
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.3_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+  </a>
+<a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v2.0.4.apk">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.4_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+  </a>
+<a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v2.0.9.apk">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.9_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+  </a>
 
 ¡La versión más potente de **DemoniTalk Pro** reconstruida con **Flutter**, **Kotlin** y **Rust Native Engine**!
 
@@ -87,13 +92,15 @@ Si la librería nativa no está compilada aún, **DemoniTalk Pro** cuenta con un
 
 > Un vistazo al diseño infernal de **DemoniTalk Pro**, la gestión de comandos, el cerebro IA y el **Modo Secreto del Portal Demoníaco** con el avatar de Demoni y el tacógrafo de audio:
 
-<p align="center">
-  <img src="docs/assets/demoni_1.png" width="280" alt="Pantalla Principal" />
-  <img src="docs/assets/demoni_2.png" width="280" alt="Cerebro IA" />
-  <img src="docs/assets/demoni_3.png" width="280" alt="Ajustes del Sistema" />
-  <img src="docs/assets/demoni_4.png" width="280" alt="Guía y Funciones" />
-  <img src="docs/assets/demoni_5.png" width="280" alt="Modo Secreto" />
-  <img src="docs/assets/demoni_6.png" width="280" alt="Tacógrafo de Audio" />
+<p align="center" width="100%">
+  <img src="docs/assets/demoni_1.png" width="40%" alt="Pantalla Principal" />
+  <img src="docs/assets/demoni_2.png" width="40%" alt="Cerebro IA" />
+<p align="center" width="100%">
+  <img src="docs/assets/demoni_3.png" width="40%" alt="Ajustes del Sistema" />
+  <img src="docs/assets/demoni_4.png" width="40%" alt="Guía y Funciones" />
+<p align="center" width="100%">
+  <img src="docs/assets/demoni_5.png" width="40%" alt="Modo Secreto" />
+  <img src="docs/assets/demoni_6.png" width="40%" alt="Tacógrafo de Audio" />
 </p>
 
 
