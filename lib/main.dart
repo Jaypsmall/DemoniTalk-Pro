@@ -201,7 +201,7 @@ class NativeBridge {
       final Map raw = await platform.invokeMethod('getAiSettings');
       return Map<String, dynamic>.from(raw);
     } catch (_) {
-      return {'aiEnabled': true, 'instructions': '', 'memory': '', 'groqApiKey': '', 'aiModel': 'groq-qwen-27b', 'groqCustomModel': 'qwen/qwen3.8-27b'};
+      return {'aiEnabled': true, 'instructions': '', 'memory': '', 'groqApiKey': '', 'aiModel': 'groq-qwen-27b', 'groqCustomModel': 'qwen/qwen3.8-27b', 'aiModeType': 'CHAT'};
     }
   }
 
@@ -212,6 +212,7 @@ class NativeBridge {
     String groqApiKey = '',
     String aiModel = 'groq-qwen-27b',
     String groqCustomModel = '',
+    String aiModeType = 'CHAT',
   }) async {
     try {
       final bool result = await platform.invokeMethod('saveAiSettings', {
@@ -221,6 +222,7 @@ class NativeBridge {
         'groqApiKey': groqApiKey,
         'aiModel': aiModel,
         'groqCustomModel': groqCustomModel,
+        'aiModeType': aiModeType,
       });
       return result;
     } catch (_) {
@@ -1227,6 +1229,7 @@ class _CommandScreenState extends State<CommandScreen> {
     if (!mounted) return;
     bool aiEnabled = ai['aiEnabled'] ?? true;
     String selectedModel = ai['aiModel'] ?? 'groq-qwen-27b';
+    String aiModeType = ai['aiModeType'] ?? 'CHAT';
     final instructionsController = TextEditingController(text: ai['instructions'] ?? '');
     final memoryController = TextEditingController(text: ai['memory'] ?? '');
     final groqKeyController = TextEditingController(text: ai['groqApiKey'] ?? '');
@@ -1262,6 +1265,34 @@ class _CommandScreenState extends State<CommandScreen> {
                   subtitle: const Text("Responde preguntas en cualquier modo (Amarillo/Azul/Verde)", style: TextStyle(fontSize: 10, color: Colors.grey)),
                   value: aiEnabled,
                   onChanged: (val) => setDialogState(() => aiEnabled = val),
+                ),
+                const SizedBox(height: 8),
+                const Text("MODO DE FUNCIONAMIENTO DE IA", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const SizedBox(height: 6),
+                SegmentedButton<String>(
+                  segments: const [
+                    ButtonSegment<String>(
+                      value: 'CHAT',
+                      label: Text("💬 Conversación", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
+                    ButtonSegment<String>(
+                      value: 'ASSISTANT',
+                      label: Text("🤖 Asistente (JSON)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    ),
+                  ],
+                  selected: {aiModeType},
+                  onSelectionChanged: (newSelection) {
+                    setDialogState(() => aiModeType = newSelection.first);
+                  },
+                ),
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, bottom: 8),
+                  child: Text(
+                    aiModeType == 'CHAT'
+                        ? "💬 Modo Conversación: Groq responde en texto libre para charlar o resolver dudas."
+                        : "🤖 Modo Asistente: Pre-filtro local directo + Groq estructurado en JSON para ejecutar pasos en pantalla.",
+                    style: const TextStyle(fontSize: 10, color: Colors.grey, fontStyle: FontStyle.italic),
+                  ),
                 ),
                 const SizedBox(height: 10),
                 const Text("MOTOR Y MODELO DE IA", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
@@ -1417,6 +1448,7 @@ class _CommandScreenState extends State<CommandScreen> {
                   groqApiKey: groqKeyController.text.trim(),
                   aiModel: selectedModel,
                   groqCustomModel: groqCustomModelController.text.trim(),
+                  aiModeType: aiModeType,
                 );
                 if (!ctx.mounted) return;
                 Navigator.pop(ctx);

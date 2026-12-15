@@ -125,6 +125,32 @@ class CommandHandler(private val context: Context) {
         text: String,
         commands: List<VoiceCommand>
     ): Boolean {
+        val trimmedRawText = text.trim()
+        val isDirectAction = trimmedRawText.startsWith("open_app:") ||
+                trimmedRawText.startsWith("type:") ||
+                trimmedRawText.startsWith("click_text:") ||
+                trimmedRawText.startsWith("click_number:") ||
+                trimmedRawText.startsWith("internal_") ||
+                trimmedRawText == "click_first_chat" ||
+                trimmedRawText == "click_send" ||
+                trimmedRawText == "global_back" ||
+                trimmedRawText == "global_home" ||
+                trimmedRawText == "global_recents" ||
+                trimmedRawText == "show_grid" ||
+                trimmedRawText == "show_numbers" ||
+                trimmedRawText == "hide_overlays" ||
+                trimmedRawText == "scroll_up" ||
+                trimmedRawText == "scroll_down"
+
+        if (isDirectAction) {
+            Log.i("CommandHandler", "Ejecutando acción directa en secuencia: '$trimmedRawText'")
+            if (trimmedRawText.startsWith("internal_")) {
+                internalListener?.invoke(trimmedRawText)
+            } else {
+                executeAsync(trimmedRawText)
+            }
+            return true
+        }
 
         var normalizedText = text.normalize()
         normalizedText = normalizedText.replace(Regex("^[*;,\\s]+"), "").trim()
@@ -146,11 +172,33 @@ class CommandHandler(private val context: Context) {
                     normalizedText.contains("guatsap") ||
                     normalizedText.contains("guasa")
 
+            val rawMessage = when {
+                text.contains("primer chat", ignoreCase = true) -> text.substringAfter("primer chat", "")
+                text.contains("primera conversación", ignoreCase = true) -> text.substringAfter("primera conversación", "")
+                text.contains("primera conversacion", ignoreCase = true) -> text.substringAfter("primera conversacion", "")
+                text.contains("primer contacto", ignoreCase = true) -> text.substringAfter("primer contacto", "")
+                text.contains("primer mensaje", ignoreCase = true) -> text.substringAfter("primer mensaje", "")
+                else -> ""
+            }.trim()
+            .replace(Regex("^(?:de|en|del)?\\s*(?:whatsapp|wasap|wasat|guatsap|guasa)?\\s*(?:que|de|dile|di|:|-)\\s+", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^(?:de|en|del)?\\s*(?:whatsapp|wasap|wasat|guatsap|guasa)\\s*", RegexOption.IGNORE_CASE), "")
+            .trim()
+
+            val messageText = if (rawMessage.length > 1) {
+                rawMessage.replaceFirstChar { if (it.isLowerCase()) it.titlecase(Locale.getDefault()) else it.toString() }
+            } else ""
+
+            if (messageText.isNotEmpty()) {
+                val steps = listOf("open_app:whatsapp", "click_first_chat", "type:$messageText", "click_send")
+                executeSequence(steps, commands)
+                return true
+            }
+
             if (mentionsWhatsapp) {
                 executeSequence(listOf("open_app:whatsapp", "click_first_chat"), commands)
                 return true
             } else {
-                executeAsync("click_first_chat")
+                executeSequence(listOf("open_app:whatsapp", "click_first_chat"), commands)
                 return true
             }
         }
@@ -185,6 +233,41 @@ class CommandHandler(private val context: Context) {
         }
 
         when {
+            normalizedText.contains("alarma") || normalizedText.contains("temporizador") -> {
+                executeAsync("set_alarm:$text")
+                return true
+            }
+
+            normalizedText.contains("brillo") -> {
+                val mode = when {
+                    normalizedText.contains("maximo") || normalizedText.contains("máximo") -> "max"
+                    normalizedText.contains("minimo") || normalizedText.contains("mínimo") -> "min"
+                    normalizedText.contains("baja") || normalizedText.contains("bajar") -> "down"
+                    else -> "up"
+                }
+                executeAsync("set_brightness:$mode")
+                return true
+            }
+
+            normalizedText.contains("volumen") -> {
+                val mode = when {
+                    normalizedText.contains("maximo") || normalizedText.contains("máximo") -> "max"
+                    normalizedText.contains("mute") || normalizedText.contains("silencio") -> "mute"
+                    normalizedText.contains("baja") || normalizedText.contains("bajar") -> "down"
+                    else -> "up"
+                }
+                executeAsync("set_volume:$mode")
+                return true
+            }
+
+            normalizedText.startsWith("busca en chrome ") || normalizedText.startsWith("busca en internet ") || normalizedText.startsWith("busca en google ") -> {
+                val query = text.substringAfter("busca en ", "").replace(Regex("^(?:chrome|internet|google)\\s+", RegexOption.IGNORE_CASE), "").trim()
+                if (query.isNotEmpty()) {
+                    executeAsync("search_web:$query")
+                    return true
+                }
+            }
+
             normalizedText.startsWith("abre ") -> {
                 val appName = extractCleanAppName(normalizedText.removePrefix("abre "))
                 if (appName.isNotEmpty()) {
@@ -493,7 +576,7 @@ class CommandHandler(private val context: Context) {
                     Log.w("CommandHandler", "Paso de secuencia no reconocido: '$cleanPart'")
                 }
                 if (index < cleanParts.lastIndex) {
-                    val delay = if (cleanPart.startsWith("open_app:") || cleanPart.startsWith("abre ")) 1000L else 350L
+                    val delay = if (cleanPart.startsWith("open_app:") || cleanPart.startsWith("abre ")) 1500L else 500L
                     try { Thread.sleep(delay) } catch (_: InterruptedException) { Thread.currentThread().interrupt(); break }
                 }
             }

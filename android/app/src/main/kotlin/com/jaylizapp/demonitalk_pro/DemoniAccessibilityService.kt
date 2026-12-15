@@ -323,7 +323,10 @@ class DemoniAccessibilityService : AccessibilityService() {
 
         val listIds = listOf(
             "com.whatsapp:id/conversations_list",
+            "com.whatsapp:id/chat_list",
             "com.whatsapp:id/conversations_row",
+            "com.whatsapp:id/contact_row_container",
+            "com.whatsapp:id/contact_selector",
             "android:id/list",
             "org.telegram.messenger:id/chats_list"
         )
@@ -345,7 +348,7 @@ class DemoniAccessibilityService : AccessibilityService() {
         val topChatCandidate = clickableCandidates.firstOrNull { node ->
             val rect = Rect()
             node.getBoundsInScreen(rect)
-            rect.top > 120 && rect.width() > 300 && rect.height() > 80
+            rect.top in 120..500 && rect.width() > 250 && rect.height() > 60
         }
 
         if (topChatCandidate != null) {
@@ -353,7 +356,17 @@ class DemoniAccessibilityService : AccessibilityService() {
             return true
         }
 
-        return false
+        return try {
+            val metrics = resources.displayMetrics
+            val cx = metrics.widthPixels / 2f
+            val cy = 260f * metrics.density
+            val path = Path().apply { moveTo(cx, cy) }
+            val stroke = GestureDescription.StrokeDescription(path, 0, 80)
+            val gesture = GestureDescription.Builder().addStroke(stroke).build()
+            dispatchGesture(gesture, null, null)
+        } catch (_: Exception) {
+            false
+        }
     }
 
     private fun findAndClickFirstListElement(node: AccessibilityNodeInfo): Boolean {

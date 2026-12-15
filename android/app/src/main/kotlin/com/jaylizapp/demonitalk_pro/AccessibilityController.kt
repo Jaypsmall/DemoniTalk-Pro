@@ -3,6 +3,7 @@ package com.jaylizapp.demonitalk_pro
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.AudioManager
 import android.util.Log
 import java.util.Locale
 import androidx.core.net.toUri
@@ -13,6 +14,71 @@ class AccessibilityController(
 
     companion object {
         private const val TAG = "AccessibilityController"
+    }
+
+    fun executeStepSequence(steps: List<CommandStep>, stepDelayMs: Long = 800L): Boolean {
+        if (steps.isEmpty()) return false
+
+        for ((index, step) in steps.withIndex()) {
+            if (index > 0) {
+                try {
+                    Thread.sleep(stepDelayMs)
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return false
+                }
+            }
+
+            Log.d(TAG, "Ejecutando paso ${index + 1}/${steps.size}: action=${step.action}, target=${step.target}, text=${step.text}")
+
+            val success = when (step.action) {
+                "open_app" -> {
+                    val target = step.target ?: ""
+                    if (target.isNotBlank()) execute("open_app:$target") else false
+                }
+                "tap_item" -> {
+                    val target = step.target ?: ""
+                    when {
+                        target == "first_chat" || target == "primer_chat" -> execute("click_first_chat")
+                        target == "send_button" || target == "send" || target == "enviar" -> execute("click_send")
+                        target.isNotBlank() -> execute("click_text:$target")
+                        else -> false
+                    }
+                }
+                "input_text" -> {
+                    val textToInput = step.text ?: ""
+                    if (textToInput.isNotBlank()) execute("type:$textToInput") else false
+                }
+                "search_web" -> {
+                    val query = step.text ?: step.target ?: ""
+                    if (query.isNotBlank()) execute("search_web:$query") else false
+                }
+                "set_alarm" -> {
+                    val time = step.text ?: step.target ?: ""
+                    if (time.isNotBlank()) setAlarm(time) else false
+                }
+                "set_brightness" -> {
+                    val mode = step.target ?: step.text ?: "up"
+                    setBrightnessLevel(mode)
+                }
+                "set_volume" -> {
+                    val mode = step.target ?: step.text ?: "up"
+                    setVolumeLevel(mode)
+                }
+                "send" -> execute("click_send")
+                "back" -> execute("global_back")
+                "home" -> execute("global_home")
+                "recents" -> execute("global_recents")
+                "scroll_up" -> execute("scroll_up")
+                "scroll_down" -> execute("scroll_down")
+                else -> false
+            }
+
+            if (!success) {
+                Log.w(TAG, "Falló la ejecución del paso ${index + 1}: ${step.action}")
+            }
+        }
+        return true
     }
 
     fun execute(action: String): Boolean {
@@ -71,6 +137,21 @@ class AccessibilityController(
                     if (query.isEmpty()) false else searchWeb(query)
                 }
 
+                cleanAction.startsWith("set_alarm:") -> {
+                    val time = cleanAction.removePrefix("set_alarm:").trim()
+                    if (time.isEmpty()) false else setAlarm(time)
+                }
+
+                cleanAction.startsWith("set_brightness:") -> {
+                    val mode = cleanAction.removePrefix("set_brightness:").trim()
+                    setBrightnessLevel(mode)
+                }
+
+                cleanAction.startsWith("set_volume:") -> {
+                    val mode = cleanAction.removePrefix("set_volume:").trim()
+                    setVolumeLevel(mode)
+                }
+
                 cleanAction.startsWith("play_music:") -> {
                     val query = cleanAction.removePrefix("play_music:").trim()
                     if (query.isEmpty()) false else playMusic(query)
@@ -120,7 +201,13 @@ class AccessibilityController(
             "telegram" to "org.telegram.messenger",
             "calculadora" to "com.google.android.calculator",
             "galeria" to "com.google.android.apps.photos",
-            "chrome" to "com.android.chrome"
+            "chrome" to "com.android.chrome",
+            "navegador" to "com.android.chrome",
+            "internet" to "com.android.chrome",
+            "reloj" to "com.google.android.deskclock",
+            "alarma" to "com.google.android.deskclock",
+            "mapas" to "com.google.android.apps.maps",
+            "maps" to "com.google.android.apps.maps"
         )
 
         val directPackage = knownPackages[searchName]
@@ -189,6 +276,154 @@ class AccessibilityController(
             context.startActivity(intent)
             true
         } catch (e: Exception) {
+            false
+        }
+    }
+
+    private fun setAlarm(timeStr: String): Boolean {
+        var success = false
+        try {
+            val parsed = parseSpanishTime(timeStr)
+            val hour = parsed?.first ?: 8
+            val minute = parsed?.second ?: 30
+
+            val intent = Intent(android.provider.AlarmClock.ACTION_SET_ALARM).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_HOUR, hour)
+                putExtra(android.provider.AlarmClock.EXTRA_MINUTES, minute)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            Log.d(TAG, "Alarma programada para las $hour:$minute")
+            success = true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error programando alarma via Intent: ${e.message}")
+        }
+
+        if (!success) {
+            Log.d(TAG, "Lanzando aplicación de Reloj como alternativa...")
+            return launchAppByName("reloj") || launchAppByName("clock")
+        }
+        return true
+    }
+
+    private fun parseSpanishTime(text: String): Pair<Int, Int>? {
+        var lower = text.lowercase(Locale.getDefault()).trim()
+        val triggerPrefixes = listOf(
+            "pon una alarma para las ", "pon una alarma a las ", "pon alarma para las ", "pon alarma a las ",
+            "pon una alarma ", "pon alarma ", "alarma a las ", "alarma para las ", "alarma ", "a las ", "para las "
+        )
+        for (prefix in triggerPrefixes) {
+            if (lower.contains(prefix)) {
+                lower = lower.substringAfter(prefix).trim()
+                break
+            }
+        }
+
+        var hour = -1
+        var minute = 0
+
+        when {
+            lower.contains("y media") || lower.contains("y 30") -> {
+                minute = 30
+                lower = lower.replace("y media", "").replace("y 30", "").trim()
+            }
+            lower.contains("y cuarto") || lower.contains("y 15") -> {
+                minute = 15
+                lower = lower.replace("y cuarto", "").replace("y 15", "").trim()
+            }
+            lower.contains("menos cuarto") -> {
+                minute = 45
+                lower = lower.replace("menos cuarto", "").trim()
+                val h = parseSpanishHourNumber(lower)
+                if (h != null) {
+                    hour = if (h == 1) 12 else h - 1
+                }
+            }
+            lower.contains(":") -> {
+                val parts = lower.split(":")
+                hour = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: -1
+                minute = parts.getOrNull(1)?.trim()?.take(2)?.toIntOrNull() ?: 0
+            }
+        }
+
+        if (hour == -1) {
+            val h = parseSpanishHourNumber(lower)
+            if (h != null) hour = h
+        }
+
+        return if (hour in 0..23 && minute in 0..59) Pair(hour, minute) else null
+    }
+
+    private fun parseSpanishHourNumber(text: String): Int? {
+        val word = text.trim().split(Regex("\\s+")).firstOrNull() ?: return null
+        val numberMap = mapOf(
+            "una" to 1, "uno" to 1, "1" to 1,
+            "dos" to 2, "2" to 2,
+            "tres" to 3, "3" to 3,
+            "cuatro" to 4, "4" to 4,
+            "cinco" to 5, "5" to 5,
+            "seis" to 6, "6" to 6,
+            "siete" to 7, "7" to 7,
+            "ocho" to 8, "8" to 8,
+            "nueve" to 9, "9" to 9,
+            "diez" to 10, "10" to 10,
+            "once" to 11, "11" to 11,
+            "doce" to 12, "12" to 12
+        )
+        return numberMap[word] ?: word.toIntOrNull()
+    }
+
+    private fun setBrightnessLevel(mode: String): Boolean {
+        val targetVal = when (mode.lowercase()) {
+            "max", "máximo", "maximo" -> 255
+            "min", "mínimo", "minimo" -> 10
+            "down", "bajar", "baja" -> 60
+            else -> 220
+        }
+        if (ShellUtils.isRootAvailable()) {
+            ShellUtils.executeCommand("settings put system screen_brightness $targetVal")
+            return true
+        }
+        return try {
+            android.provider.Settings.System.putInt(
+                context.contentResolver,
+                android.provider.Settings.System.SCREEN_BRIGHTNESS,
+                targetVal
+            )
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun setVolumeLevel(mode: String): Boolean {
+        val audioManager = context.getSystemService(Context.AUDIO_SERVICE) as android.media.AudioManager
+        return try {
+            when (mode.lowercase()) {
+                "up", "subir", "sube" -> audioManager.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    android.media.AudioManager.ADJUST_RAISE,
+                    android.media.AudioManager.FLAG_SHOW_UI
+                )
+                "down", "bajar", "baja" -> audioManager.adjustStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    android.media.AudioManager.ADJUST_LOWER,
+                    android.media.AudioManager.FLAG_SHOW_UI
+                )
+                "max", "máximo", "maximo" -> audioManager.setStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    audioManager.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC),
+                    android.media.AudioManager.FLAG_SHOW_UI
+                )
+                "mute", "silencio" -> audioManager.setStreamVolume(
+                    android.media.AudioManager.STREAM_MUSIC,
+                    0,
+                    android.media.AudioManager.FLAG_SHOW_UI
+                )
+            }
+            true
+        } catch (_: Exception) {
             false
         }
     }

@@ -24,6 +24,7 @@ class CommandRepository(private val context: Context) {
     private val GROQ_API_KEY_KEY = "groq_api_key"
     private val AI_MODEL_KEY = "ai_model"
     private val GROQ_CUSTOM_MODEL_KEY = "groq_custom_model"
+    private val AI_MODE_TYPE_KEY = "ai_mode_type"
 
     fun saveWakeWordResponses(responses: List<String>) {
         prefs.edit { putString(WAKE_RESPONSES_KEY, gson.toJson(responses)) }
@@ -138,6 +139,14 @@ class CommandRepository(private val context: Context) {
 
     fun getGroqCustomModel(): String {
         return prefs.getString(GROQ_CUSTOM_MODEL_KEY, "") ?: ""
+    }
+
+    fun saveAiModeType(mode: String) {
+        prefs.edit { putString(AI_MODE_TYPE_KEY, mode) }
+    }
+
+    fun getAiModeType(): String {
+        return prefs.getString(AI_MODE_TYPE_KEY, "CHAT") ?: "CHAT"
     }
 
     fun appendAiMemory(fact: String) {

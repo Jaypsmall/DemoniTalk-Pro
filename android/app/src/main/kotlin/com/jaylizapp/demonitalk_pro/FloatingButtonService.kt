@@ -515,26 +515,72 @@ class FloatingButtonService : Service() {
             return
         }
 
+        val isAssistantMode = repository.getAiModeType() == "ASSISTANT"
+
+        if (isAssistantMode) {
+            val localResult = try {
+                commandHandler.execute(
+                    prompt,
+                    repository.loadCommands(),
+                    requireWakeWord = false,
+                    isPartial = false
+                )
+            } catch (_: Exception) {
+                CommandHandler.CommandResult.Ignored
+            }
+
+            if (localResult == CommandHandler.CommandResult.Executed) {
+                Log.i("DemoniTalk", "⚡ PRE-FILTRO LOCAL ÉXITO: Orden '$prompt' ejecutada en local sin gastar red ni tokens Groq.")
+                isWaitingForCommandAfterWake = false
+                if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                    scheduleListeningRestart(500)
+                } else {
+                    updateButtonUI()
+                }
+                return
+            }
+        }
+
         CoroutineScope(Dispatchers.IO).launch {
             val aiReply = aiAssistant.askFreeAi(prompt)
 
             if (!aiReply.isNullOrBlank()) {
-                val cleanSpeech = ttsManager.cleanTextForSpeech(aiReply)
-                val finalSpeech = if (cleanSpeech.isNotEmpty()) {
-                    cleanSpeech
-                } else {
-                    aiReply.trim()
-                }
-                Log.i("DemoniTalk", "Respuesta de IA recibida; enviando texto al altavoz TTS: '$finalSpeech'")
+                if (isAssistantMode) {
+                    val parsedResponse = aiAssistant.parseAssistantJsonResponse(aiReply)
+                    val textToSpeak = parsedResponse.reply.ifEmpty { "Ejecutando secuencia." }
 
-                withContext(Dispatchers.Main) {
-                    if (!isServiceDestroyed) {
-                        ttsManager.speakText(finalSpeech) {
-                            isWaitingForCommandAfterWake = false
-                            if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
-                                scheduleListeningRestart(500)
-                            } else {
-                                updateButtonUI()
+                    withContext(Dispatchers.Main) {
+                        if (!isServiceDestroyed) {
+                            ttsManager.speakText(textToSpeak) {
+                                isWaitingForCommandAfterWake = false
+                                if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                    scheduleListeningRestart(500)
+                                } else {
+                                    updateButtonUI()
+                                }
+                            }
+                        }
+                    }
+
+                    if (parsedResponse.steps.isNotEmpty()) {
+                        Log.i("DemoniTalk", "🤖 Ejecutando secuencia de ${parsedResponse.steps.size} pasos de IA Asistente...")
+                        val accessibilityController = AccessibilityController(this@FloatingButtonService)
+                        accessibilityController.executeStepSequence(parsedResponse.steps)
+                    }
+                } else {
+                    val cleanSpeech = ttsManager.cleanTextForSpeech(aiReply)
+                    val finalSpeech = if (cleanSpeech.isNotEmpty()) cleanSpeech else aiReply.trim()
+                    Log.i("DemoniTalk", "Respuesta de IA recibida (Chat); enviando texto al altavoz TTS: '$finalSpeech'")
+
+                    withContext(Dispatchers.Main) {
+                        if (!isServiceDestroyed) {
+                            ttsManager.speakText(finalSpeech) {
+                                isWaitingForCommandAfterWake = false
+                                if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                    scheduleListeningRestart(500)
+                                } else {
+                                    updateButtonUI()
+                                }
                             }
                         }
                     }

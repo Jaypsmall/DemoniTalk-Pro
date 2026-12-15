@@ -6,6 +6,18 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.net.URLEncoder
 
+data class CommandStep(
+    val action: String,
+    val target: String? = null,
+    val text: String? = null
+)
+
+data class CommandResponse(
+    val intent: String = "accessibility_sequence",
+    val steps: List<CommandStep> = emptyList(),
+    val reply: String = ""
+)
+
 class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
 
     private val repository = CommandRepository(context)
@@ -103,8 +115,19 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
             connection.readTimeout = 10000
             connection.doOutput = true
 
+            val isAssistantMode = repository.getAiModeType() == "ASSISTANT"
+            val temperature = if (isAssistantMode) 0.1 else 0.7
+
             val instructions = repository.getAiInstructions().trim()
-            val systemMessage = if (instructions.isNotEmpty()) {
+            val systemMessage = if (isAssistantMode) {
+                """Eres el motor de comandos de un asistente de accesibilidad para Android. Tu ÚNICA función es convertir la orden del usuario en un objeto JSON válido con una lista de pasos secuenciales. NO escribas explicaciones, saludos ni bloques markdown. Devuelve SOLO el JSON puro.
+Acciones permitidas: "open_app" (requiere "target"), "tap_item" (requiere "target" ej. "first_chat", "send_button" o texto visible), "input_text" (requiere "text"), "send", "back", "home", "unknown".
+
+Ejemplo 1: "escríbele al primer chat de whatsapp que voy para allá" -> {"intent": "enviar_mensaje", "steps": [{"action": "open_app", "target": "whatsapp"}, {"action": "tap_item", "target": "first_chat"}, {"action": "input_text", "text": "Voy para allá"}, {"action": "send"}], "reply": "Enviando mensaje al primer chat."}
+Ejemplo 2: "vuelve a casa" -> {"intent": "navegacion", "steps": [{"action": "home"}], "reply": "Yendo a inicio."}
+
+Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target": "...", "text": "..."}], "reply": "Confirmación corta para TTS"}""".trimIndent()
+            } else if (instructions.isNotEmpty()) {
                 "Eres Demoni, asistente de voz en español. Sigue estas reglas del usuario: $instructions. Respuestas cortas en máximo 2 frases, SIN EMOJIS, SIN PUNTOS SUSPENSIVOS."
             } else {
                 "Eres Demoni, asistente de voz en español. Responde directo con ingenio y corto en máximo 2 frases. REGLAS: SIN EMOJIS, SIN PUNTOS SUSPENSIVOS."
@@ -112,9 +135,12 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
 
             val escapedPrompt = com.google.gson.Gson().toJson(prompt)
             val escapedSystem = com.google.gson.Gson().toJson(systemMessage)
+            val responseFormatPart = if (isAssistantMode) """, "response_format": { "type": "json_object" }""" else ""
+
             val jsonInputString = """
                 {
                   "model": "$modelCode",
+                  "temperature": $temperature$responseFormatPart,
                   "messages": [
                     {"role": "system", "content": $escapedSystem},
                     {"role": "user", "content": $escapedPrompt}
@@ -301,6 +327,42 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
             null
         } finally {
             connection?.disconnect()
+        }
+    }
+
+    fun parseAssistantJsonResponse(jsonString: String): CommandResponse {
+        var cleanJson = jsonString.trim()
+        if (cleanJson.startsWith("```json")) {
+            cleanJson = cleanJson.removePrefix("```json").removeSuffix("```").trim()
+        } else if (cleanJson.startsWith("```")) {
+            cleanJson = cleanJson.removePrefix("```").removeSuffix("```").trim()
+        }
+
+        val allowedActions = setOf("open_app", "tap_item", "input_text", "send", "back", "home", "unknown")
+
+        return try {
+            val map: Map<*, *>? = com.google.gson.Gson().fromJson(cleanJson, Map::class.java) as? Map<*, *>
+            val intent = map?.get("intent")?.toString() ?: "sequence"
+            val reply = map?.get("reply")?.toString() ?: ""
+            val rawSteps = map?.get("steps") as? List<*>
+            val validSteps = mutableListOf<CommandStep>()
+
+            if (rawSteps != null) {
+                for (item in rawSteps) {
+                    val stepObj = item as? Map<*, *> ?: continue
+                    val action = stepObj["action"]?.toString()?.lowercase()?.trim() ?: "unknown"
+                    if (allowedActions.contains(action) && action != "unknown") {
+                        val target = stepObj["target"]?.toString()?.trim()
+                        val text = stepObj["text"]?.toString()?.trim()
+                        validSteps.add(CommandStep(action = action, target = target, text = text))
+                    }
+                }
+            }
+
+            CommandResponse(intent = intent, steps = validSteps, reply = reply)
+        } catch (e: Exception) {
+            Log.e("AiAssistant", "Error parseando JSON de asistente: ${e.message}")
+            CommandResponse(intent = "error", steps = emptyList(), reply = "No pude estructurar la secuencia de comandos.")
         }
     }
 }
