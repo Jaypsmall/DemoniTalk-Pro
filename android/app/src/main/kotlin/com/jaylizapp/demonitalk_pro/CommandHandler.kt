@@ -233,6 +233,36 @@ class CommandHandler(private val context: Context) {
         }
 
         when {
+            normalizedText.contains("bateria") || normalizedText.contains("batería") -> {
+                executeAsync("open_app:bateria")
+                return true
+            }
+
+            normalizedText.contains("wifi") || normalizedText.contains("wi-fi") -> {
+                executeAsync("open_app:wifi")
+                return true
+            }
+
+            normalizedText.contains("bluetooth") -> {
+                executeAsync("open_app:bluetooth")
+                return true
+            }
+
+            normalizedText.contains("pantalla") -> {
+                executeAsync("open_app:pantalla")
+                return true
+            }
+
+            normalizedText.contains("sonido") -> {
+                executeAsync("open_app:sonido")
+                return true
+            }
+
+            normalizedText.contains("aplicaciones") || normalizedText.contains("apps") -> {
+                executeAsync("open_app:aplicaciones")
+                return true
+            }
+
             normalizedText.contains("alarma") || normalizedText.contains("temporizador") -> {
                 executeAsync("set_alarm:$text")
                 return true
@@ -309,6 +339,21 @@ class CommandHandler(private val context: Context) {
                 normalizedText.startsWith("leer ")
         if (isReadScreenCommand) {
             internalListener?.invoke("internal_read_screen")
+            return true
+        }
+
+        val isChatModeCmd = normalizedText == "modo chat" || normalizedText == "cambiar a modo chat" || normalizedText == "cambia a modo chat" ||
+                normalizedText == "modo conversacion" || normalizedText == "modo conversacional" || normalizedText == "activa modo chat" ||
+                normalizedText == "cambia a chat" || normalizedText == "cambiar a chat"
+        if (isChatModeCmd) {
+            internalListener?.invoke("internal_ai_mode_chat")
+            return true
+        }
+
+        val isAssistantModeCmd = normalizedText == "modo asistente" || normalizedText == "cambiar a modo asistente" || normalizedText == "cambia a modo asistente" ||
+                normalizedText == "activa modo asistente" || normalizedText == "cambia a asistente" || normalizedText == "cambiar a asistente"
+        if (isAssistantModeCmd) {
+            internalListener?.invoke("internal_ai_mode_assistant")
             return true
         }
 

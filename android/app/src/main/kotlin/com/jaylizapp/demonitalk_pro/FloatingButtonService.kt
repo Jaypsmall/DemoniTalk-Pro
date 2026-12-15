@@ -254,6 +254,34 @@ class FloatingButtonService : Service() {
                         }
                     }
 
+                    "internal_ai_mode_chat" -> {
+                        repository.saveAiModeType("CHAT")
+                        Log.i("DemoniTalk", "💬 IA cambiada a Modo Conversación (CHAT)")
+                        stopPendingRestart()
+                        speechManager.stopListening()
+                        ttsManager.speakText("Modo Conversación activado.") {
+                            if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                scheduleListeningRestart(300)
+                            } else {
+                                updateButtonUI()
+                            }
+                        }
+                    }
+
+                    "internal_ai_mode_assistant" -> {
+                        repository.saveAiModeType("ASSISTANT")
+                        Log.i("DemoniTalk", "🤖 IA cambiada a Modo Asistente (ASSISTANT)")
+                        stopPendingRestart()
+                        speechManager.stopListening()
+                        ttsManager.speakText("Modo Asistente activado.") {
+                            if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                scheduleListeningRestart(300)
+                            } else {
+                                updateButtonUI()
+                            }
+                        }
+                    }
+
                     else -> {
                         if (action.startsWith("internal_repeat:")) {
                             val textToSpeak = action.removePrefix("internal_repeat:").trim()

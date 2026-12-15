@@ -4,6 +4,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.os.Build
+import android.provider.Settings
 import android.util.Log
 import java.util.Locale
 import androidx.core.net.toUri
@@ -181,6 +183,34 @@ class AccessibilityController(
     private fun launchAppByName(name: String): Boolean {
         val searchName = name.trim().lowercase(Locale.getDefault())
         if (searchName.isEmpty()) return false
+
+        val settingsIntents = mapOf<String, String>(
+            "bateria" to android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+            "batería" to android.provider.Settings.ACTION_BATTERY_SAVER_SETTINGS,
+            "wifi" to android.provider.Settings.ACTION_WIFI_SETTINGS,
+            "wi-fi" to android.provider.Settings.ACTION_WIFI_SETTINGS,
+            "bluetooth" to android.provider.Settings.ACTION_BLUETOOTH_SETTINGS,
+            "pantalla" to android.provider.Settings.ACTION_DISPLAY_SETTINGS,
+            "sonido" to android.provider.Settings.ACTION_SOUND_SETTINGS,
+            "volumen" to android.provider.Settings.ACTION_SOUND_SETTINGS,
+            "aplicaciones" to android.provider.Settings.ACTION_APPLICATION_SETTINGS,
+            "apps" to android.provider.Settings.ACTION_APPLICATION_SETTINGS,
+            "almacenamiento" to android.provider.Settings.ACTION_INTERNAL_STORAGE_SETTINGS,
+            "ubicacion" to android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS,
+            "gps" to android.provider.Settings.ACTION_LOCATION_SOURCE_SETTINGS
+        )
+
+        val settingsAction = settingsIntents[searchName]
+        if (settingsAction != null) {
+            try {
+                val intent = Intent(settingsAction).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                Log.d(TAG, "Ajustes específicos abiertos: $searchName")
+                return true
+            } catch (_: Exception) {}
+        }
 
         val knownPackages = mapOf<String, String>(
             "whatsapp" to "com.whatsapp",
@@ -375,24 +405,54 @@ class AccessibilityController(
     }
 
     private fun setBrightnessLevel(mode: String): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M && !android.provider.Settings.System.canWrite(context)) {
+            try {
+                val intent = Intent(android.provider.Settings.ACTION_MANAGE_WRITE_SETTINGS, "package:${context.packageName}".toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(intent)
+                Log.w(TAG, "Se requiere permiso WRITE_SETTINGS para cambiar el brillo. Abriendo ajustes del sistema...")
+            } catch (e: Exception) {
+                Log.e(TAG, "Error abriendo ajustes de WRITE_SETTINGS: ${e.message}")
+            }
+        }
+
+        val currentVal = try {
+            android.provider.Settings.System.getInt(context.contentResolver, android.provider.Settings.System.SCREEN_BRIGHTNESS)
+        } catch (_: Exception) {
+            128
+        }
+
         val targetVal = when (mode.lowercase()) {
             "max", "máximo", "maximo" -> 255
-            "min", "mínimo", "minimo" -> 10
-            "down", "bajar", "baja" -> 60
-            else -> 220
+            "min", "mínimo", "minimo" -> 15
+            "down", "bajar", "baja" -> (currentVal - 55).coerceIn(10, 255)
+            "up", "subir", "sube" -> (currentVal + 55).coerceIn(10, 255)
+            else -> (currentVal - 55).coerceIn(10, 255)
         }
+
         if (ShellUtils.isRootAvailable()) {
+            ShellUtils.executeCommand("settings put system screen_brightness_mode 0")
             ShellUtils.executeCommand("settings put system screen_brightness $targetVal")
+            Log.d(TAG, "Brillo cambiado vía Root a $targetVal")
             return true
         }
+
         return try {
+            android.provider.Settings.System.putInt(
+                context.contentResolver,
+                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE,
+                android.provider.Settings.System.SCREEN_BRIGHTNESS_MODE_MANUAL
+            )
             android.provider.Settings.System.putInt(
                 context.contentResolver,
                 android.provider.Settings.System.SCREEN_BRIGHTNESS,
                 targetVal
             )
+            Log.d(TAG, "Brillo cambiado vía System Settings a $targetVal")
             true
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e(TAG, "Error cambiando brillo en System Settings: ${e.message}")
             false
         }
     }

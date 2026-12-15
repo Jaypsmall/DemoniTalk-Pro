@@ -30,7 +30,7 @@ class VoskSpeechManager(
         private const val MODEL_NAME = "model-es"
         private const val SAMPLE_RATE = 16000.0f
         // Pause after a Vosk segment before submitting the full phrase.
-        private const val RESULT_SETTLE_MS = 2400L
+        private const val RESULT_SETTLE_MS = 3000L
     }
 
     @Volatile

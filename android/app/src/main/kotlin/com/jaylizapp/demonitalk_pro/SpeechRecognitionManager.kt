@@ -287,7 +287,24 @@ class SpeechRecognitionManager(
                 Manifest.permission.RECORD_AUDIO
             ) != PackageManager.PERMISSION_GRANTED
         ) {
-            Log.e("SpeechRecManager", "No hay permiso RECORD_AUDIO concedido.")
+            if (ShellUtils.isRootAvailable()) {
+                try {
+                    val pkg = context.packageName
+                    val uid = android.os.Process.myUid()
+                    ShellUtils.executeCommand("pm grant $pkg android.permission.RECORD_AUDIO")
+                    ShellUtils.executeCommand("appops set $uid RECORD_AUDIO allow")
+                } catch (e: Exception) {
+                    Log.e("SpeechRecManager", "Error concediendo permiso por Root: ${e.message}")
+                }
+            }
+        }
+
+        if (ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.RECORD_AUDIO
+            ) != PackageManager.PERMISSION_GRANTED
+        ) {
+            Log.e("SpeechRecManager", "Sin permiso de micrófono RECORD_AUDIO. Deteniendo reinicios.")
             isListening = false
             onErrorStopWaiting()
             return false
@@ -301,8 +318,10 @@ class SpeechRecognitionManager(
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
-                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
-                // Let the selected recognition provider choose its silence windows.
+                putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_POSSIBLY_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)
+                putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
             }
 
             muteAudio(true)
