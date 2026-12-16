@@ -2,6 +2,7 @@ package com.jaylizapp.demonitalk_pro
 
 import android.Manifest
 import android.annotation.SuppressLint
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -9,7 +10,9 @@ import android.media.AudioManager
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.Settings
 import android.speech.RecognitionListener
+import android.speech.RecognitionService
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.util.Log
@@ -24,6 +27,14 @@ class SpeechRecognitionManager(
     private val isModeActive: () -> Boolean,
     private val onPartialSpeechResults: ((String) -> Boolean)? = null
 ) {
+
+    companion object {
+        private val GOOGLE_RECOGNIZER_PACKAGES = setOf(
+            "com.google.android.googlequicksearchbox",
+            "com.google.android.tts"
+        )
+        private const val VOICE_RECOGNITION_SERVICE_SETTING = "voice_recognition_service"
+    }
 
     private var speechRecognizer: SpeechRecognizer? = null
     private val audioManager: AudioManager =
@@ -121,14 +132,44 @@ class SpeechRecognitionManager(
             return false
         }
 
+        val googleComponent = try {
+            val configuredGoogleService = ComponentName.unflattenFromString(
+                Settings.Secure.getString(
+                    context.contentResolver,
+                    VOICE_RECOGNITION_SERVICE_SETTING
+                )
+            )?.takeIf { GOOGLE_RECOGNIZER_PACKAGES.contains(it.packageName) }
+
+            configuredGoogleService ?: context.packageManager.queryIntentServices(
+                Intent(RecognitionService.SERVICE_INTERFACE),
+                0
+            ).firstOrNull { resolveInfo ->
+                val packageName = resolveInfo.serviceInfo?.packageName
+                packageName != null && packageName in GOOGLE_RECOGNIZER_PACKAGES
+            }?.serviceInfo?.let {
+                ComponentName(it.packageName, it.name)
+            }
+        } catch (e: Exception) {
+            Log.e("SpeechRecManager", "Error buscando el proveedor Google configurado: " + e.message, e)
+            null
+        }
+        if (googleComponent == null) {
+            Log.w(
+                "SpeechRecManager",
+                "No se encontró un servicio Google configurado; se usará el reconocedor predeterminado de Android."
+            )
+        }
+
         return try {
-            // Use Android's configured recognizer, rather than forcing an on-device
-            // service that may not have Spanish language data installed.
-            speechRecognizer = SpeechRecognizer.createSpeechRecognizer(context)
+            speechRecognizer = if (googleComponent != null) {
+                SpeechRecognizer.createSpeechRecognizer(context, googleComponent)
+            } else {
+                SpeechRecognizer.createSpeechRecognizer(context)
+            }
             speechRecognizer?.setRecognitionListener(speechListener)
             speechRecognizer != null
         } catch (e: Exception) {
-            Log.e("SpeechRecManager", "Error creando SpeechRecognizer: ${e.message}", e)
+            Log.e("SpeechRecManager", "Error creando el reconocedor de voz: " + e.message, e)
             speechRecognizer = null
             false
         }
@@ -317,6 +358,7 @@ class SpeechRecognitionManager(
             val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
                 putExtra(RecognizerIntent.EXTRA_LANGUAGE, "es-ES")
+                putExtra(RecognizerIntent.EXTRA_PREFER_OFFLINE, false)
                 putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, context.packageName)
                 putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
                 putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 3000L)

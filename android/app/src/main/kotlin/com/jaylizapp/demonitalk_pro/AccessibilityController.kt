@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.media.AudioManager
+import android.net.Uri
 import android.os.Build
 import android.provider.Settings
 import android.util.Log
@@ -73,6 +74,21 @@ class AccessibilityController(
                 "recents" -> execute("global_recents")
                 "scroll_up" -> execute("scroll_up")
                 "scroll_down" -> execute("scroll_down")
+                "play_youtube" -> {
+                    val query = step.text ?: step.target ?: ""
+                    if (query.isNotBlank()) playYouTube(query) else launchAppByName("youtube")
+                }
+                "create_note" -> {
+                    val content = step.text ?: step.target ?: ""
+                    createNote(content)
+                }
+                "play_local_music" -> {
+                    val query = step.text ?: step.target ?: ""
+                    playLocalMusic(query)
+                }
+                "open_playlist" -> {
+                    launchAppByName("musica") || launchAppByName("spotify") || launchAppByName("music")
+                }
                 else -> false
             }
 
@@ -237,7 +253,14 @@ class AccessibilityController(
             "reloj" to "com.google.android.deskclock",
             "alarma" to "com.google.android.deskclock",
             "mapas" to "com.google.android.apps.maps",
-            "maps" to "com.google.android.apps.maps"
+            "maps" to "com.google.android.apps.maps",
+            "notas" to "com.google.android.keep",
+            "keep" to "com.google.android.keep",
+            "notes" to "com.google.android.keep",
+            "github" to "com.github.android",
+            "git hub" to "com.github.android",
+            "musica" to "com.google.android.apps.youtube.music",
+            "music" to "com.google.android.apps.youtube.music"
         )
 
         val directPackage = knownPackages[searchName]
@@ -341,7 +364,7 @@ class AccessibilityController(
         var lower = text.lowercase(Locale.getDefault()).trim()
         val triggerPrefixes = listOf(
             "pon una alarma para las ", "pon una alarma a las ", "pon alarma para las ", "pon alarma a las ",
-            "pon una alarma ", "pon alarma ", "alarma a las ", "alarma para las ", "alarma ", "a las ", "para las "
+            "pon una alarma ", "pon alarma ", "alarma a las ", "alarma para las ", "alarma ", "a las ", "para las ", "un alarma a las ", "una alarma a las "
         )
         for (prefix in triggerPrefixes) {
             if (lower.contains(prefix)) {
@@ -354,13 +377,13 @@ class AccessibilityController(
         var minute = 0
 
         when {
-            lower.contains("y media") || lower.contains("y 30") -> {
+            lower.contains("y media") || lower.contains("y treinta") || lower.contains("y 30") -> {
                 minute = 30
-                lower = lower.replace("y media", "").replace("y 30", "").trim()
+                lower = lower.replace("y media", "").replace("y treinta", "").replace("y 30", "").trim()
             }
-            lower.contains("y cuarto") || lower.contains("y 15") -> {
+            lower.contains("y cuarto") || lower.contains("y quince") || lower.contains("y 15") -> {
                 minute = 15
-                lower = lower.replace("y cuarto", "").replace("y 15", "").trim()
+                lower = lower.replace("y cuarto", "").replace("y quince", "").replace("y 15", "").trim()
             }
             lower.contains("menos cuarto") -> {
                 minute = 45
@@ -375,14 +398,42 @@ class AccessibilityController(
                 hour = parts.getOrNull(0)?.trim()?.toIntOrNull() ?: -1
                 minute = parts.getOrNull(1)?.trim()?.take(2)?.toIntOrNull() ?: 0
             }
-        }
-
-        if (hour == -1) {
-            val h = parseSpanishHourNumber(lower)
-            if (h != null) hour = h
+            else -> {
+                if (lower.contains(" y ")) {
+                    val parts = lower.split(" y ", limit = 2)
+                    hour = parseSpanishHourNumber(parts[0]) ?: -1
+                    minute = parseSpanishMinuteWords(parts[1])
+                } else {
+                    hour = parseSpanishHourNumber(lower) ?: -1
+                    minute = 0
+                }
+            }
         }
 
         return if (hour in 0..23 && minute in 0..59) Pair(hour, minute) else null
+    }
+
+    private fun parseSpanishMinuteWords(text: String): Int {
+        val clean = text.trim()
+        if (clean.toIntOrNull() != null) return clean.toInt()
+
+        var total = 0
+        val tokens = clean.split(Regex("\\s+"))
+        for (token in tokens) {
+            when (token) {
+                "cinco" -> total += 5
+                "diez" -> total += 10
+                "quince" -> total += 15
+                "veinte" -> total += 20
+                "veinticinco" -> total += 25
+                "treinta" -> total += 30
+                "cuarenta" -> total += 40
+                "cincuenta" -> total += 50
+                "media" -> total += 30
+                "cuarto" -> total += 15
+            }
+        }
+        return if (total in 0..59) total else 0
     }
 
     private fun parseSpanishHourNumber(text: String): Int? {
@@ -485,6 +536,65 @@ class AccessibilityController(
             true
         } catch (_: Exception) {
             false
+        }
+    }
+
+    private fun playYouTube(query: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, "https://www.youtube.com/results?search_query=$query".toUri()).apply {
+                setPackage("com.google.android.youtube")
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            try {
+                val webIntent = Intent(Intent.ACTION_VIEW, "https://www.youtube.com/results?search_query=$query".toUri()).apply {
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                }
+                context.startActivity(webIntent)
+                true
+            } catch (_: Exception) {
+                launchAppByName("youtube")
+            }
+        }
+    }
+
+    private fun createNote(content: String): Boolean {
+        return try {
+            val intent = Intent(Intent.ACTION_SEND).apply {
+                putExtra(Intent.EXTRA_TEXT, content)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            intent.setDataAndType(null as android.net.Uri?, "text/plain")
+            val chooser = Intent.createChooser(intent, "Crear nota").apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(chooser)
+            true
+        } catch (e: Exception) {
+            launchAppByName("keep") || launchAppByName("notes") || launchAppByName("notas")
+        }
+    }
+
+    private fun playLocalMusic(query: String): Boolean {
+        return try {
+            val intent = Intent(android.provider.MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH).apply {
+                putExtra(android.app.SearchManager.QUERY, query)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            try {
+                val intent = Intent(Intent.ACTION_VIEW)
+                intent.setDataAndType(android.provider.MediaStore.Audio.Media.EXTERNAL_CONTENT_URI, "audio/*")
+                intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                context.startActivity(intent)
+                true
+            } catch (_: Exception) {
+                launchAppByName("musica") || launchAppByName("music") || launchAppByName("spotify")
+            }
         }
     }
 

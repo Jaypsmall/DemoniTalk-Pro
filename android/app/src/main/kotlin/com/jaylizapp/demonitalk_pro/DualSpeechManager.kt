@@ -51,6 +51,7 @@ class DualSpeechManager(
 
     fun startListening() {
         val engine = repository.getSpeechEngine()
+
         Log.i(TAG, "Iniciando escucha con motor seleccionado: $engine")
 
         try {
@@ -65,14 +66,12 @@ class DualSpeechManager(
                 if (engine == "GOOGLE") {
                     val success = googleManager.startListening()
                     if (!success) {
-                        Log.w(TAG, "Google Speech no está disponible o falta permiso; se inicia Vosk Offline como respaldo")
                         voskManager.startListening()
                     }
                 } else {
                     voskManager.startListening()
                 }
             } catch (e: Exception) {
-                Log.e(TAG, "Error iniciando motor $engine: ${e.message}. Conmutando a Vosk...")
                 voskManager.startListening()
             }
         }, 150L)

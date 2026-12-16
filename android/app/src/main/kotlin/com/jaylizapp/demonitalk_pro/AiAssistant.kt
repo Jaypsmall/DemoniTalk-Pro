@@ -116,15 +116,16 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
             connection.doOutput = true
 
             val isAssistantMode = repository.getAiModeType() == "ASSISTANT"
-            val temperature = if (isAssistantMode) 0.1 else 0.7
+            val temperature = if (isAssistantMode) 0.0 else 0.7
 
             val instructions = repository.getAiInstructions().trim()
             val systemMessage = if (isAssistantMode) {
                 """Eres el motor de comandos de un asistente de accesibilidad para Android. Tu ÚNICA función es convertir la orden del usuario en un objeto JSON válido con una lista de pasos secuenciales. NO escribas explicaciones, saludos ni bloques markdown. Devuelve SOLO el JSON puro.
-Acciones permitidas: "open_app" (requiere "target"), "tap_item" (requiere "target" ej. "first_chat", "send_button" o texto visible), "input_text" (requiere "text"), "send", "back", "home", "unknown".
+Acciones permitidas: "open_app" (requiere "target" ej. "github", "whatsapp", "reloj"), "play_youtube" (requiere "text" o "target"), "create_note" (requiere "text"), "tap_item" (requiere "target" ej. "notificaciones", "first_chat", "send_button" o texto visible), "input_text" (requiere "text"), "set_alarm" (requiere "text" ej. "08:45"), "set_brightness" (requiere "target" "up"/"down"/"max"/"min"), "set_volume" (requiere "target"), "search_web" (requiere "text"), "send", "back", "home", "recents", "scroll_up", "scroll_down", "unknown".
 
-Ejemplo 1: "escríbele al primer chat de whatsapp que voy para allá" -> {"intent": "enviar_mensaje", "steps": [{"action": "open_app", "target": "whatsapp"}, {"action": "tap_item", "target": "first_chat"}, {"action": "input_text", "text": "Voy para allá"}, {"action": "send"}], "reply": "Enviando mensaje al primer chat."}
-Ejemplo 2: "vuelve a casa" -> {"intent": "navegacion", "steps": [{"action": "home"}], "reply": "Yendo a inicio."}
+Ejemplo 1: "abre github y abre notificaciones" -> {"intent": "github_notif", "steps": [{"action": "open_app", "target": "github"}, {"action": "tap_item", "target": "notificaciones"}], "reply": "Abriendo GitHub y notificaciones."}
+Ejemplo 2: "pon una alarma a las 8 y 45" -> {"intent": "alarma", "steps": [{"action": "set_alarm", "text": "08:45"}], "reply": "Alarma programada a las 8 y 45."}
+Ejemplo 3: "escríbele al primer chat de whatsapp que voy para allá" -> {"intent": "enviar_mensaje", "steps": [{"action": "open_app", "target": "whatsapp"}, {"action": "tap_item", "target": "first_chat"}, {"action": "input_text", "text": "Voy para allá"}, {"action": "send"}], "reply": "Enviando mensaje."}
 
 Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target": "...", "text": "..."}], "reply": "Confirmación corta para TTS"}""".trimIndent()
             } else if (instructions.isNotEmpty()) {
@@ -135,18 +136,21 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
 
             val escapedPrompt = com.google.gson.Gson().toJson(prompt)
             val escapedSystem = com.google.gson.Gson().toJson(systemMessage)
-            val responseFormatPart = if (isAssistantMode) """, "response_format": { "type": "json_object" }""" else ""
 
             val jsonInputString = """
                 {
                   "model": "$modelCode",
-                  "temperature": $temperature$responseFormatPart,
+                  "temperature": $temperature,
+                  "response_format": { "type": "json_object" },
                   "messages": [
                     {"role": "system", "content": $escapedSystem},
                     {"role": "user", "content": $escapedPrompt}
                   ]
                 }
             """.trimIndent()
+
+            // [PUNTO A] LOGCAT OBLIGATORIO: Payload/prompt enviado a Groq
+            Log.i("DEMONITALK_AI", "📤 [DEMONITALK_AI] Payload enviado a Groq:\n$jsonInputString")
 
             connection.outputStream.use { os ->
                 val input = jsonInputString.toByteArray(charset("utf-8"))
@@ -158,6 +162,9 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
                     stream.bufferedReader().use { it.readText() }
                 }.trim()
 
+                // [PUNTO B] LOGCAT OBLIGATORIO: Respuesta JSON cruda recibida de Groq ANTES de parsear
+                Log.i("DEMONITALK_AI", "📥 [DEMONITALK_AI] Respuesta JSON cruda recibida de Groq:\n$responseText")
+
                 try {
                     val map: Map<*, *>? = com.google.gson.Gson().fromJson(responseText, Map::class.java) as? Map<*, *>
                     val choicesList = map?.get("choices") as? List<*>
@@ -167,7 +174,11 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
                         val contentStr = messageMap?.get("content")?.toString()?.trim()
                         if (!contentStr.isNullOrBlank()) return contentStr
                     }
-                } catch (_: Exception) {}
+                } catch (e: Exception) {
+                    Log.e("AiAssistant", "Error parseando respuesta de Groq: ${e.message}")
+                }
+            } else {
+                Log.e("AiAssistant", "Groq error HTTP ${connection.responseCode}")
             }
             null
         } catch (e: Exception) {
@@ -338,7 +349,12 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
             cleanJson = cleanJson.removePrefix("```").removeSuffix("```").trim()
         }
 
-        val allowedActions = setOf("open_app", "tap_item", "input_text", "send", "back", "home", "unknown")
+        val allowedActions = setOf(
+            "open_app", "tap_item", "input_text", "send", "back", "home",
+            "recents", "scroll_up", "scroll_down", "play_youtube", "create_note",
+            "play_local_music", "open_playlist", "search_web", "set_alarm",
+            "set_brightness", "set_volume", "unknown"
+        )
 
         return try {
             val map: Map<*, *>? = com.google.gson.Gson().fromJson(cleanJson, Map::class.java) as? Map<*, *>

@@ -11,6 +11,7 @@ class CommandHandler(private val context: Context) {
 
     private var internalListener: ((String) -> Unit)? = null
     private val accessibilityController = AccessibilityController(context)
+    private val repository = CommandRepository(context)
     private val commandThread = ThreadLocal<Boolean>()
     private val commandExecutor = Executors.newSingleThreadExecutor { runnable ->
         Thread({
@@ -112,7 +113,9 @@ class CommandHandler(private val context: Context) {
             }
             .filter { it.isNotEmpty() }
 
-        if (parts.size > 1) {
+        val isAssistantMode = repository.getAiModeType() == "ASSISTANT"
+
+        if (!isAssistantMode && parts.size > 1) {
             executeSequence(parts, commands)
             return CommandResult.Executed
         }
@@ -180,8 +183,8 @@ class CommandHandler(private val context: Context) {
                 text.contains("primer mensaje", ignoreCase = true) -> text.substringAfter("primer mensaje", "")
                 else -> ""
             }.trim()
-            .replace(Regex("^(?:de|en|del)?\\s*(?:whatsapp|wasap|wasat|guatsap|guasa)?\\s*(?:que|de|dile|di|:|-)\\s+", RegexOption.IGNORE_CASE), "")
-            .replace(Regex("^(?:de|en|del)?\\s*(?:whatsapp|wasap|wasat|guatsap|guasa)\\s*", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^(?:de|en|del|y)?\\s*(?:whatsapp|wasap|wasat|guatsap|guasa)?\\s*", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^(?:escribe|mandale|envia|di|dile|que)\\s+", RegexOption.IGNORE_CASE), "")
             .trim()
 
             val messageText = if (rawMessage.length > 1) {
@@ -342,16 +345,28 @@ class CommandHandler(private val context: Context) {
             return true
         }
 
-        val isChatModeCmd = normalizedText == "modo chat" || normalizedText == "cambiar a modo chat" || normalizedText == "cambia a modo chat" ||
-                normalizedText == "modo conversacion" || normalizedText == "modo conversacional" || normalizedText == "activa modo chat" ||
-                normalizedText == "cambia a chat" || normalizedText == "cambiar a chat"
+        val isChatModeCmd = normalizedText.contains("modo chat") ||
+                normalizedText.contains("modo conversacion") ||
+                normalizedText.contains("modo conversacional") ||
+                normalizedText.contains("modo charla") ||
+                (normalizedText.contains("cambio") && normalizedText.contains("chat")) ||
+                (normalizedText.contains("cambiar") && normalizedText.contains("chat")) ||
+                (normalizedText.contains("cambia") && normalizedText.contains("chat")) ||
+                normalizedText == "chat"
+
         if (isChatModeCmd) {
             internalListener?.invoke("internal_ai_mode_chat")
             return true
         }
 
-        val isAssistantModeCmd = normalizedText == "modo asistente" || normalizedText == "cambiar a modo asistente" || normalizedText == "cambia a modo asistente" ||
-                normalizedText == "activa modo asistente" || normalizedText == "cambia a asistente" || normalizedText == "cambiar a asistente"
+        val isAssistantModeCmd = normalizedText.contains("modo asistente") ||
+                normalizedText.contains("modo json") ||
+                normalizedText.contains("modo comando") ||
+                (normalizedText.contains("cambio") && normalizedText.contains("asistente")) ||
+                (normalizedText.contains("cambiar") && normalizedText.contains("asistente")) ||
+                (normalizedText.contains("cambia") && normalizedText.contains("asistente")) ||
+                normalizedText == "asistente"
+
         if (isAssistantModeCmd) {
             internalListener?.invoke("internal_ai_mode_assistant")
             return true

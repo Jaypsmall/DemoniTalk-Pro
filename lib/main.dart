@@ -360,7 +360,6 @@ class _CommandScreenState extends State<CommandScreen> {
   void initState() {
     super.initState();
     _reloadCommands();
-    NativeBridge.checkAndRequestAudioPermission();
     _checkSecretRequested();
 
     NativeBridge.platform.setMethodCallHandler((call) async {
@@ -550,6 +549,12 @@ class _CommandScreenState extends State<CommandScreen> {
                     final hasMic = await NativeBridge.hasAudioPermission();
                     if (!hasMic) {
                       await NativeBridge.checkAndRequestAudioPermission();
+                      if (mounted) {
+                        _showSnackBar(_isEnglish
+                            ? "Allow microphone access, then tap START again."
+                            : "Permite el micrófono y vuelve a pulsar INICIAR.");
+                      }
+                      return;
                     }
                     final canDraw = await NativeBridge.canDrawOverlays();
                     if (canDraw) {
@@ -880,7 +885,7 @@ class _CommandScreenState extends State<CommandScreen> {
                 _buildTitle(),
                 const SizedBox(height: 8),
                 Text(
-                  "Version 2.0.3 Pro ",
+                  "Version 2.0.999 Pro ",
                   style: TextStyle(
                     fontSize: 12,
                     color: widget.isDarkMode ? _DemoniTalkAppState.ashGrey : Colors.grey.shade700,

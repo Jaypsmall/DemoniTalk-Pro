@@ -3,6 +3,7 @@ package com.jaylizapp.demonitalk_pro
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Service
+import android.content.Context
 import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.os.Build
@@ -101,6 +102,7 @@ class FloatingButtonService : Service() {
 
         createNotificationChannel()
         startForegroundService()
+        registerScreenStateReceiver()
 
         if (::ttsManager.isInitialized) {
             ttsManager.destroy()
@@ -670,10 +672,58 @@ class FloatingButtonService : Service() {
         }
     }
 
+    private var screenStateReceiver: android.content.BroadcastReceiver? = null
+    private var wasListeningBeforeScreenOff = false
+
+    private fun registerScreenStateReceiver() {
+        if (screenStateReceiver != null) return
+        screenStateReceiver = object : android.content.BroadcastReceiver() {
+            override fun onReceive(context: Context?, intent: Intent?) {
+                when (intent?.action) {
+                    Intent.ACTION_SCREEN_OFF -> {
+                        wasListeningBeforeScreenOff = isContinuousMode || isVigilanceMode || isWaitingForCommandAfterWake
+                        Log.d("FloatingButtonService", "Pantalla apagada: pausando micrófono para ahorrar batería.")
+                        stopPendingRestart()
+                        if (::speechManager.isInitialized) {
+                            speechManager.stopListening()
+                        }
+                    }
+                    Intent.ACTION_SCREEN_ON -> {
+                        Log.d("FloatingButtonService", "Pantalla encendida: reanudando escucha si estaba activa.")
+                        if (wasListeningBeforeScreenOff && !isServiceDestroyed) {
+                            scheduleListeningRestart(800)
+                        }
+                    }
+                }
+            }
+        }
+        val filter = android.content.IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        }
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                registerReceiver(screenStateReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                registerReceiver(screenStateReceiver, filter)
+            }
+        } catch (_: Exception) {}
+    }
+
+    private fun unregisterScreenStateReceiver() {
+        if (screenStateReceiver != null) {
+            try {
+                unregisterReceiver(screenStateReceiver)
+            } catch (_: Exception) {}
+            screenStateReceiver = null
+        }
+    }
+
     override fun onDestroy() {
         isServiceDestroyed = true
         cancelWakeTimeout()
         stopPendingRestart()
+        unregisterScreenStateReceiver()
 
         isContinuousMode = false
         isVigilanceMode = false

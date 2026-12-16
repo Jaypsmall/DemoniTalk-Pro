@@ -31,8 +31,6 @@ class MainActivity : FlutterActivity() {
 
         repository = CommandRepository(this)
 
-        checkAndRequestAudioPermission()
-
         val channel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, CHANNEL)
         methodChannel = channel
         activeChannel = channel
@@ -54,9 +52,11 @@ class MainActivity : FlutterActivity() {
                 "startFloatingService" -> {
                     if (!hasAudioPermission()) {
                         checkAndRequestAudioPermission()
+                        result.success(false)
+                    } else {
+                        startFloatingService()
+                        result.success(true)
                     }
-                    startFloatingService()
-                    result.success(true)
                 }
 
                 "stopFloatingService" -> {
@@ -65,12 +65,14 @@ class MainActivity : FlutterActivity() {
                 }
 
                 "sendControlIntent" -> {
-                    if (!hasAudioPermission()) {
-                        checkAndRequestAudioPermission()
-                    }
                     val action = call.argument<String>("action") ?: ""
-                    sendControlIntent(action)
-                    result.success(true)
+                    if (action != "ACTION_STOP_SERVICE" && !hasAudioPermission()) {
+                        checkAndRequestAudioPermission()
+                        result.success(false)
+                    } else {
+                        sendControlIntent(action)
+                        result.success(true)
+                    }
                 }
 
                 "isAccessibilityEnabled" -> {
