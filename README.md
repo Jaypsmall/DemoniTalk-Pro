@@ -103,5 +103,13 @@ Si la librería nativa no está compilada aún, **DemoniTalk Pro** cuenta con un
   <img src="docs/assets/demoni_6.png" width="40%" alt="Tacógrafo de Audio" />
 </p>
 
+---
+
+## 🔗 Familia Demoni Apps
+
+* **😈 DemoniTalk:** [https://jaypsmall.github.io/DemoniTalk/](https://jaypsmall.github.io/DemoniTalk/) — Edición estándar.
+* **👑 DemoniTalk Pro:** [https://jaypsmall.github.io/DemoniTalk-Pro/](https://jaypsmall.github.io/DemoniTalk-Pro/) — Edición profesional con doble reconocimiento de voz, accesibilidad y modo IA.
+* **🎨 DemoniDraw:** [https://jaypsmall.github.io/DemoniDraw/](https://jaypsmall.github.io/DemoniDraw/) — Automatización por gestos y figuras preconfiguradas (aplicación actual).
+* **📡 DemoniWifi:** [https://jaypsmall.github.io/DemoniWifi/](https://jaypsmall.github.io/DemoniWifi/) — Utilidades WiFi.
 
 
