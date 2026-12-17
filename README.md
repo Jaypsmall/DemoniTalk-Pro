@@ -112,4 +112,12 @@ Si la librería nativa no está compilada aún, **DemoniTalk Pro** cuenta con un
 * **🎨 DemoniDraw:** [https://jaypsmall.github.io/DemoniDraw/](https://jaypsmall.github.io/DemoniDraw/) — Automatización por gestos y figuras preconfiguradas (aplicación actual).
 * **📡 DemoniWifi:** [https://jaypsmall.github.io/DemoniWifi/](https://jaypsmall.github.io/DemoniWifi/) — Utilidades WiFi.
 
+---
+
+## 📄 Licencia & Copyright
+
+Copyright © 2026. Todos los derechos reservados. El código fuente de esta aplicación es propiedad privada del desarrollador. Se prohíbe la reproducción, distribución o modificación no autorizada de este software. 
+
+***Desarrollado con 💜 por un desarrollador independiente.*** 
+
 
