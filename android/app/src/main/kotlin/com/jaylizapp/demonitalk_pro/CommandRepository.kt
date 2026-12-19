@@ -141,6 +141,25 @@ class CommandRepository(private val context: Context) {
         return prefs.getString(GROQ_CUSTOM_MODEL_KEY, "") ?: ""
     }
 
+    private val GEMINI_API_KEY_KEY = "gemini_api_key"
+    private val GEMINI_MODEL_KEY = "gemini_model"
+
+    fun saveGeminiApiKey(apiKey: String) {
+        prefs.edit { putString(GEMINI_API_KEY_KEY, apiKey) }
+    }
+
+    fun getGeminiApiKey(): String {
+        return prefs.getString(GEMINI_API_KEY_KEY, "") ?: ""
+    }
+
+    fun saveGeminiModel(model: String) {
+        prefs.edit { putString(GEMINI_MODEL_KEY, model) }
+    }
+
+    fun getGeminiModel(): String {
+        return prefs.getString(GEMINI_MODEL_KEY, "gemini-1.5-flash") ?: "gemini-1.5-flash"
+    }
+
     fun saveAiModeType(mode: String) {
         prefs.edit { putString(AI_MODE_TYPE_KEY, mode) }
     }

@@ -8,6 +8,7 @@ import android.graphics.Color
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.Typeface
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -227,10 +228,14 @@ class DemoniAccessibilityService : AccessibilityService() {
 
             val text = node.text?.toString()?.trim()
             val desc = node.contentDescription?.toString()?.trim()
+            val hint = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                node.hintText?.toString()?.trim()
+            } else null
 
             val contentToRead = when {
-                !text.isNullOrEmpty() && text.length > 1 -> text
-                !desc.isNullOrEmpty() && desc.length > 1 -> desc
+                !text.isNullOrEmpty() && text.length >= 1 -> text
+                !desc.isNullOrEmpty() && desc.length >= 1 -> desc
+                !hint.isNullOrEmpty() && hint.length >= 1 -> hint
                 else -> null
             }
 

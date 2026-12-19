@@ -157,6 +157,8 @@ class MainActivity : FlutterActivity() {
                             "instructions" to repository.getAiInstructions(),
                             "memory" to repository.getAiMemory(),
                             "groqApiKey" to repository.getGroqApiKey(),
+                            "geminiApiKey" to repository.getGeminiApiKey(),
+                            "geminiModel" to repository.getGeminiModel(),
                             "aiModel" to repository.getAiModel(),
                             "groqCustomModel" to repository.getGroqCustomModel(),
                             "aiModeType" to repository.getAiModeType(),
@@ -170,6 +172,8 @@ class MainActivity : FlutterActivity() {
                     val instructions = call.argument<String>("instructions") ?: ""
                     val memory = call.argument<String>("memory") ?: ""
                     val groqApiKey = call.argument<String>("groqApiKey") ?: ""
+                    val geminiApiKey = call.argument<String>("geminiApiKey") ?: ""
+                    val geminiModel = call.argument<String>("geminiModel") ?: "gemini-3.5-flash"
                     val aiModel = call.argument<String>("aiModel") ?: "groq-llama3-8b"
                     val groqCustomModel = call.argument<String>("groqCustomModel") ?: ""
                     val aiModeType = call.argument<String>("aiModeType") ?: "CHAT"
@@ -178,6 +182,8 @@ class MainActivity : FlutterActivity() {
                     repository.saveAiInstructions(instructions)
                     repository.saveAiMemory(memory)
                     repository.saveGroqApiKey(groqApiKey)
+                    repository.saveGeminiApiKey(geminiApiKey)
+                    repository.saveGeminiModel(geminiModel)
                     repository.saveAiModel(aiModel)
                     repository.saveGroqCustomModel(groqCustomModel)
                     repository.saveAiModeType(aiModeType)

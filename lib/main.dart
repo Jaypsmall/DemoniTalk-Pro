@@ -75,12 +75,12 @@ class _DemoniTalkAppState extends State<DemoniTalkApp> {
   static final ThemeData _lightTheme = ThemeData(
     useMaterial3: true,
     brightness: Brightness.light,
-    scaffoldBackgroundColor: const Color(0xFFF5F5F5),
+    scaffoldBackgroundColor: const Color(0xFFE2E8F0),
     colorScheme: const ColorScheme.light(
       primary: hellRed,
       secondary: brimstoneYellow,
       tertiary: demoniPurple,
-      surface: Colors.white,
+      surface: Color(0xFFF1F5F9),
     ),
   );
 }
@@ -201,7 +201,17 @@ class NativeBridge {
       final Map raw = await platform.invokeMethod('getAiSettings');
       return Map<String, dynamic>.from(raw);
     } catch (_) {
-      return {'aiEnabled': true, 'instructions': '', 'memory': '', 'groqApiKey': '', 'aiModel': 'groq-qwen-27b', 'groqCustomModel': 'qwen/qwen3.8-27b', 'aiModeType': 'CHAT'};
+      return {
+        'aiEnabled': true,
+        'instructions': '',
+        'memory': '',
+        'groqApiKey': '',
+        'geminiApiKey': '',
+        'geminiModel': 'gemini-1.5-flash',
+        'aiModel': 'groq-qwen-27b',
+        'groqCustomModel': 'qwen/qwen3.8-27b',
+        'aiModeType': 'CHAT'
+      };
     }
   }
 
@@ -210,6 +220,8 @@ class NativeBridge {
     required String instructions,
     required String memory,
     String groqApiKey = '',
+    String geminiApiKey = '',
+    String geminiModel = 'gemini-1.5-flash',
     String aiModel = 'groq-qwen-27b',
     String groqCustomModel = '',
     String aiModeType = 'CHAT',
@@ -220,6 +232,8 @@ class NativeBridge {
         'instructions': instructions,
         'memory': memory,
         'groqApiKey': groqApiKey,
+        'geminiApiKey': geminiApiKey,
+        'geminiModel': geminiModel,
         'aiModel': aiModel,
         'groqCustomModel': groqCustomModel,
         'aiModeType': aiModeType,
@@ -1237,7 +1251,7 @@ class _CommandScreenState extends State<CommandScreen> {
     String aiModeType = ai['aiModeType'] ?? 'CHAT';
     final instructionsController = TextEditingController(text: ai['instructions'] ?? '');
     final memoryController = TextEditingController(text: ai['memory'] ?? '');
-    final groqKeyController = TextEditingController(text: ai['groqApiKey'] ?? '');
+    final groqKeyController = TextEditingController(text: ai['groqApiKey'] ?? '');final geminiKeyController = TextEditingController(text: ai['geminiApiKey'] ?? '');
     final groqCustomModelController = TextEditingController(
       text: (ai['groqCustomModel'] ?? '').toString().isNotEmpty ? ai['groqCustomModel'] : 'qwen/qwen3.8-27b',
     );
@@ -1310,6 +1324,18 @@ class _CommandScreenState extends State<CommandScreen> {
                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
                   ),
                   items: const [
+                    DropdownMenuItem(
+                      value: "gemini-3.5-flash",
+                      child: Text("✨ Google Gemini: 3.5 Flash", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blue)),
+                    ),
+                    DropdownMenuItem(
+                      value: "gemini-1.5-pro",
+                      child: Text("🧠 Google Gemini: 1.5 Pro", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blue)),
+                    ),
+                    DropdownMenuItem(
+                      value: "gemini-2.0-flash",
+                      child: Text("🚀 Google Gemini: 2.0 Flash", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.blue)),
+                    ),
                     DropdownMenuItem(
                       value: "groq-qwen-27b",
                       child: Text("⚡ Groq: Qwen (qwen/qwen3.8-27b)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
@@ -1410,6 +1436,35 @@ class _CommandScreenState extends State<CommandScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 10),
+                const Text("CLAVE API DE GOOGLE GEMINI", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.blue)),
+                const SizedBox(height: 6),
+                TextField(
+                  controller: geminiKeyController,
+                  obscureText: !showApiKey,
+                  style: const TextStyle(fontSize: 12),
+                  decoration: InputDecoration(
+                    labelText: "Gemini API Key",
+                    hintText: "Introduce tu API Key...",
+                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+                    suffixIcon: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(Icons.content_paste, size: 18),
+                          onPressed: () async {
+                            final data = await Clipboard.getData('text/plain');
+                            if (data?.text != null) {
+                              geminiKeyController.text = data!.text!.trim();
+                              _showSnackBar("Clave Gemini pegada");
+                            }
+                          },
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 14),
                 TextField(
                   controller: instructionsController,
                   maxLines: 2,
@@ -1451,6 +1506,8 @@ class _CommandScreenState extends State<CommandScreen> {
                   instructions: instructionsController.text.trim(),
                   memory: memoryController.text.trim(),
                   groqApiKey: groqKeyController.text.trim(),
+                  geminiApiKey: geminiKeyController.text.trim(),
+                  geminiModel: selectedModel.startsWith("gemini-") ? selectedModel : "gemini-1.5-flash",
                   aiModel: selectedModel,
                   groqCustomModel: groqCustomModelController.text.trim(),
                   aiModeType: aiModeType,

@@ -38,6 +38,19 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
         }
 
         val selectedModel = repository.getAiModel()
+        val geminiKey = repository.getGeminiApiKey().trim()
+        val geminiModel = repository.getGeminiModel().trim().ifEmpty { "gemini-1.5-flash" }
+
+        if (geminiKey.isNotEmpty()) {
+            Log.d("AiAssistant", "Consultando API de Gemini con modelo: $geminiModel")
+            val geminiResponse = fetchGeminiAi(prompt, geminiKey, geminiModel)
+            if (!geminiResponse.isNullOrEmpty()) {
+                Log.d("AiAssistant", "Respuesta obtenida via Gemini API ($geminiModel): $geminiResponse")
+                return geminiResponse
+            }
+            Log.w("AiAssistant", "Gemini API ($geminiModel) no devolvió respuesta. Probando Groq / Pollinations...")
+        }
+
         val groqKey = repository.getGroqApiKey().trim()
         val customModel = repository.getGroqCustomModel().trim()
 
@@ -137,17 +150,30 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
             val escapedPrompt = com.google.gson.Gson().toJson(prompt)
             val escapedSystem = com.google.gson.Gson().toJson(systemMessage)
 
-            val jsonInputString = """
+            val jsonInputString = if (isAssistantMode) {
+                """
                 {
                   "model": "$modelCode",
-                  "temperature": $temperature,
+                  "temperature": 0.0,
                   "response_format": { "type": "json_object" },
                   "messages": [
                     {"role": "system", "content": $escapedSystem},
                     {"role": "user", "content": $escapedPrompt}
                   ]
                 }
-            """.trimIndent()
+                """.trimIndent()
+            } else {
+                """
+                {
+                  "model": "$modelCode",
+                  "temperature": 0.7,
+                  "messages": [
+                    {"role": "system", "content": $escapedSystem},
+                    {"role": "user", "content": $escapedPrompt}
+                  ]
+                }
+                """.trimIndent()
+            }
 
             // [PUNTO A] LOGCAT OBLIGATORIO: Payload/prompt enviado a Groq
             Log.i("DEMONITALK_AI", "📤 [DEMONITALK_AI] Payload enviado a Groq:\n$jsonInputString")
@@ -288,6 +314,105 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
             }
             null
         } catch (e: Exception) {
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
+    internal fun fetchGeminiAi(prompt: String, apiKey: String, modelCode: String = "gemini-1.5-flash"): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val isAssistantMode = repository.getAiModeType() == "ASSISTANT"
+
+            val instructions = repository.getAiInstructions().trim()
+            val systemMessage = if (isAssistantMode) {
+                """Eres el motor de comandos de un asistente de accesibilidad para Android. Tu ÚNICA función es convertir la orden del usuario en un objeto JSON válido con una lista de pasos secuenciales. NO escribas explicaciones, saludos ni bloques markdown. Devuelve SOLO el JSON puro.
+Acciones permitidas: "open_app" (requiere "target" ej. "github", "whatsapp", "reloj"), "play_youtube" (requiere "text" o "target"), "create_note" (requiere "text"), "tap_item" (requiere "target" ej. "notificaciones", "first_chat", "send_button" o texto visible), "input_text" (requiere "text"), "set_alarm" (requiere "text" ej. "08:45"), "set_brightness" (requiere "target" "up"/"down"/"max"/"min"), "set_volume" (requiere "target"), "search_web" (requiere "text"), "send", "back", "home", "recents", "scroll_up", "scroll_down", "unknown".
+
+Ejemplo 1: "abre github y abre notificaciones" -> {"intent": "github_notif", "steps": [{"action": "open_app", "target": "github"}, {"action": "tap_item", "target": "notificaciones"}], "reply": "Abriendo GitHub y notificaciones."}
+Ejemplo 2: "pon una alarma a las 8 y 45" -> {"intent": "alarma", "steps": [{"action": "set_alarm", "text": "08:45"}], "reply": "Alarma programada a las 8 y 45."}
+Ejemplo 3: "escríbele al primer chat de whatsapp que voy para allá" -> {"intent": "enviar_mensaje", "steps": [{"action": "open_app", "target": "whatsapp"}, {"action": "tap_item", "target": "first_chat"}, {"action": "input_text", "text": "Voy para allá"}, {"action": "send"}], "reply": "Enviando mensaje."}
+
+Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target": "...", "text": "..."}], "reply": "Confirmación corta para TTS"}""".trimIndent()
+            } else if (instructions.isNotEmpty()) {
+                "Eres Demoni, asistente de voz en español. Sigue estas reglas del usuario: $instructions. Respuestas cortas en máximo 2 frases, SIN EMOJIS, SIN PUNTOS SUSPENSIVOS."
+            } else {
+                "Eres Demoni, asistente de voz en español. Responde directo con ingenio y corto en máximo 2 frases. REGLAS: SIN EMOJIS, SIN PUNTOS SUSPENSIVOS."
+            }
+
+            val fullText = "$systemMessage\n\nUser: $prompt"
+            val jsonInputString = if (isAssistantMode) {
+                """
+                {
+                  "contents": [
+                    {
+                      "parts": [
+                        {"text": ${com.google.gson.Gson().toJson(fullText)}}
+                      ]
+                    }
+                  ],
+                  "generationConfig": {
+                    "temperature": 0.0,
+                    "responseMimeType": "application/json"
+                  }
+                }
+                """.trimIndent()
+            } else {
+                """
+                {
+                  "contents": [
+                    {
+                      "parts": [
+                        {"text": ${com.google.gson.Gson().toJson(fullText)}}
+                      ]
+                    }
+                  ],
+                  "generationConfig": {
+                    "temperature": 0.7
+                  }
+                }
+                """.trimIndent()
+            }
+
+            val url = URL("https://generativelanguage.googleapis.com/v1beta/models/$modelCode:generateContent?key=$apiKey")
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.connectTimeout = 8000
+            connection.readTimeout = 10000
+            connection.doOutput = true
+
+            Log.i("DEMONITALK_AI", "📤 [DEMONITALK_AI] Payload enviado a Gemini ($modelCode):\n$jsonInputString")
+
+            connection.outputStream.use { os ->
+                val input = jsonInputString.toByteArray(charset("utf-8"))
+                os.write(input, 0, input.size)
+            }
+
+            if (connection.responseCode == 200) {
+                val responseText = connection.inputStream.use { stream ->
+                    stream.bufferedReader().use { it.readText() }
+                }.trim()
+
+                Log.i("DEMONITALK_AI", "📥 [DEMONITALK_AI] Respuesta cruda recibida de Gemini:\n$responseText")
+
+                val map: Map<*, *>? = com.google.gson.Gson().fromJson(responseText, Map::class.java) as? Map<*, *>
+                val candidates = map?.get("candidates") as? List<*>
+                if (!candidates.isNullOrEmpty()) {
+                    val candidate = candidates[0] as? Map<*, *>
+                    val contentMap = candidate?.get("content") as? Map<*, *>
+                    val partsList = contentMap?.get("parts") as? List<*>
+                    if (!partsList.isNullOrEmpty()) {
+                        val partMap = partsList[0] as? Map<*, *>
+                        val text = partMap?.get("text")?.toString()?.trim()
+                        if (!text.isNullOrBlank()) return text
+                    }
+                }
+            }
+            null
+        } catch (e: Exception) {
+            Log.e("AiAssistant", "Error en Gemini API: ${e.message}")
             null
         } finally {
             connection?.disconnect()
