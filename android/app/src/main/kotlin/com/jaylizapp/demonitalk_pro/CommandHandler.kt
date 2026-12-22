@@ -354,6 +354,18 @@ class CommandHandler(private val context: Context) {
             return true
         }
 
+        val colorModeCmd = when (normalizedText) {
+            "amarillo", "modo amarillo" -> "internal_mode_yellow"
+            "azul", "modo azul" -> "internal_mode_blue"
+            "verde", "modo verde" -> "internal_continuous_on"
+            "rojo", "modo rojo" -> "internal_mode_red"
+            else -> null
+        }
+        if (colorModeCmd != null) {
+            internalListener?.invoke(colorModeCmd)
+            return true
+        }
+
         val isChatModeCmd = normalizedText.contains("modo chat") ||
                 normalizedText.contains("modo conversacion") ||
                 normalizedText.contains("modo conversacional") ||

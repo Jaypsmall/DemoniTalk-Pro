@@ -109,17 +109,24 @@ class VoskSpeechManager(
                 return
             }
 
-            downloadAndUnpackModel()
+            Log.w(TAG, "Modelo Vosk offline no encontrado. Puedes descargarlo desde Ajustes.")
+            completeModelInitialization(null)
         } catch (exception: Exception) {
             Log.e(TAG, "Error inicializando modelo Vosk offline: ${exception.message}", exception)
             completeModelInitialization(null)
         }
     }
 
-    private fun downloadAndUnpackModel() {
+    fun downloadModelManual(onComplete: ((Boolean) -> Unit)? = null) {
+        mainHandler.post {
+            try {
+                android.widget.Toast.makeText(context, "📥 Descargando modelo de voz offline (39 MB)...", android.widget.Toast.LENGTH_LONG).show()
+            } catch (_: Exception) {}
+        }
+
         Thread {
             try {
-                Log.i(TAG, "Iniciando descarga del modelo Vosk offline ligero desde servidor oficial...")
+                Log.i(TAG, "Iniciando descarga manual del modelo Vosk offline...")
                 val url = URL("https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip")
                 val connection = url.openConnection() as HttpURLConnection
                 connection.connectTimeout = 15000
@@ -148,17 +155,24 @@ class VoskSpeechManager(
                     zipFile.delete()
                     Log.i(TAG, "¡Modelo Vosk descargado y preparado con éxito!")
 
-                    val modelDir = File(context.filesDir, MODEL_NAME)
-                    if (modelDir.exists()) {
-                        val model = Model(modelDir.absolutePath)
-                        completeModelInitialization(model)
-                        return@Thread
+                    mainHandler.post {
+                        try {
+                            android.widget.Toast.makeText(context, "✅ ¡Modelo de voz descargado y listo!", android.widget.Toast.LENGTH_SHORT).show()
+                        } catch (_: Exception) {}
                     }
+
+                    onComplete?.invoke(true)
+                    return@Thread
                 }
-                completeModelInitialization(null)
+                onComplete?.invoke(false)
             } catch (e: Exception) {
                 Log.e(TAG, "Error descargando modelo Vosk: ${e.message}", e)
-                completeModelInitialization(null)
+                mainHandler.post {
+                    try {
+                        android.widget.Toast.makeText(context, "❌ Error descargando modelo de voz offline", android.widget.Toast.LENGTH_SHORT).show()
+                    } catch (_: Exception) {}
+                }
+                onComplete?.invoke(false)
             }
         }.start()
     }

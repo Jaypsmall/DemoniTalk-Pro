@@ -254,6 +254,15 @@ class NativeBridge {
     }
   }
 
+  static Future<bool> downloadVoskModel() async {
+    try {
+      final bool result = await platform.invokeMethod('downloadVoskModel');
+      return result;
+    } catch (_) {
+      return false;
+    }
+  }
+
   static Future<Map<String, dynamic>> getSystemSettings() async {
     try {
       final Map raw = await platform.invokeMethod('getSystemSettings');
@@ -1482,6 +1491,31 @@ class _CommandScreenState extends State<CommandScreen> {
                         ),
                       ],
                     ),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                const SizedBox(height: 14),
+                const Text("MOTOR DE VOZ OFFLINE (OPCIONAL)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
+                const SizedBox(height: 6),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _DemoniTalkAppState.demoniPurple,
+                      side: const BorderSide(color: _DemoniTalkAppState.demoniPurple),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: const Icon(Icons.download, size: 18),
+                    label: const Text("Descargar Modelo de Voz Offline (Vosk 39 MB)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
+                    onPressed: () async {
+                      _showSnackBar("Iniciando descarga del modelo offline en segundo plano...");
+                      final success = await NativeBridge.downloadVoskModel();
+                      if (success) {
+                        _showSnackBar("¡Modelo Vosk descargado y listo!");
+                      } else {
+                        _showSnackBar("Error al descargar el modelo offline");
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(height: 14),

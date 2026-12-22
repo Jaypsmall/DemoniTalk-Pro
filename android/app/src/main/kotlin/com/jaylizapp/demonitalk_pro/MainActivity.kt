@@ -144,6 +144,23 @@ class MainActivity : FlutterActivity() {
 
                 "pickJsonFile" -> pickJsonFile(result)
 
+                "downloadVoskModel" -> {
+                    Thread {
+                        try {
+                            val voskManager = VoskSpeechManager(this, {}, {}, {}, { false }, {})
+                            voskManager.downloadModelManual { success ->
+                                runOnUiThread {
+                                    result.success(success)
+                                }
+                            }
+                        } catch (e: Exception) {
+                            runOnUiThread {
+                                result.success(false)
+                            }
+                        }
+                    }.start()
+                }
+
                 "saveJsonFile" -> {
                     val content = call.argument<String>("content") ?: ""
                     val fileName = call.argument<String>("fileName") ?: "demonitalk_backup.json"
