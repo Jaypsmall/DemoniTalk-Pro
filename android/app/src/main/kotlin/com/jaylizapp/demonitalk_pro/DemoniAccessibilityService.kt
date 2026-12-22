@@ -2,6 +2,7 @@ package com.jaylizapp.demonitalk_pro
 
 import android.accessibilityservice.AccessibilityService
 import android.accessibilityservice.GestureDescription
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
@@ -704,5 +705,40 @@ class DemoniAccessibilityService : AccessibilityService() {
 
     private class ViewLine(context: Context, color: Int) : android.view.View(context) {
         init { setBackgroundColor(color) }
+    }
+
+    fun pasteClipboardProxy(): Boolean {
+        try {
+            val rootNode = rootInActiveWindow ?: return false
+            var targetNode = rootNode.findFocus(AccessibilityNodeInfo.FOCUS_INPUT)
+            if (targetNode == null) {
+                targetNode = findEditableNode(rootNode)
+            }
+
+            if (targetNode != null) {
+                if (!targetNode.isFocused) {
+                    targetNode.performAction(AccessibilityNodeInfo.ACTION_FOCUS)
+                    targetNode.performAction(AccessibilityNodeInfo.ACTION_CLICK)
+                }
+                val pasted = targetNode.performAction(AccessibilityNodeInfo.ACTION_PASTE)
+                if (pasted) {
+                    Log.d(TAG, "Texto pegado exitosamente via ACTION_PASTE")
+                    return true
+                }
+            }
+
+            val clipboard = getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+            val clipData = try { clipboard.primaryClip } catch (_: Exception) { null }
+            val copiedText = if (clipData != null && clipData.itemCount > 0) {
+                clipData.getItemAt(0).text?.toString() ?: ""
+            } else ""
+
+            if (copiedText.isNotBlank()) {
+                return typeText(copiedText)
+            }
+        } catch (e: Exception) {
+            Log.e(TAG, "Error en pasteClipboardProxy: ${e.message}", e)
+        }
+        return false
     }
 }

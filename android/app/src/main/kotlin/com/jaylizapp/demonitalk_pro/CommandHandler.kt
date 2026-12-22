@@ -143,7 +143,10 @@ class CommandHandler(private val context: Context) {
                 trimmedRawText == "show_numbers" ||
                 trimmedRawText == "hide_overlays" ||
                 trimmedRawText == "scroll_up" ||
-                trimmedRawText == "scroll_down"
+                trimmedRawText == "scroll_down" ||
+                trimmedRawText == "paste" ||
+                trimmedRawText == "paste_clipboard" ||
+                trimmedRawText == "pegar"
 
         if (isDirectAction) {
             Log.i("CommandHandler", "Ejecutando acción directa en secuencia: '$trimmedRawText'")
@@ -169,11 +172,16 @@ class CommandHandler(private val context: Context) {
                 normalizedText.contains("primera charla")
 
         if (isFirstChatPhrase) {
-            val mentionsWhatsapp = normalizedText.contains("whatsapp") ||
-                    normalizedText.contains("wasap") ||
-                    normalizedText.contains("wasat") ||
-                    normalizedText.contains("guatsap") ||
-                    normalizedText.contains("guasa")
+            val isClipboardPaste = normalizedText.contains("copiado") ||
+                    normalizedText.contains("portapapeles") ||
+                    normalizedText.contains("pega") ||
+                    normalizedText.contains("pegalo")
+
+            if (isClipboardPaste) {
+                val steps = listOf("open_app:whatsapp", "click_first_chat", "paste", "click_send")
+                executeSequence(steps, commands)
+                return true
+            }
 
             val rawMessage = when {
                 text.contains("primer chat", ignoreCase = true) -> text.substringAfter("primer chat", "")
@@ -183,7 +191,7 @@ class CommandHandler(private val context: Context) {
                 text.contains("primer mensaje", ignoreCase = true) -> text.substringAfter("primer mensaje", "")
                 else -> ""
             }.trim()
-            .replace(Regex("^(?:de|en|del|y)?\\s*(?:whatsapp|wasap|wasat|guatsap|guasa)?\\s*", RegexOption.IGNORE_CASE), "")
+            .replace(Regex("^(?:de|en|del|y|a|el|la|los|las)?\\s*(?:whatsapp|wasap|wasat|guatsap|guasa)?\\s*", RegexOption.IGNORE_CASE), "")
             .replace(Regex("^(?:escribe|mandale|envia|di|dile|que)\\s+", RegexOption.IGNORE_CASE), "")
             .trim()
 
@@ -197,13 +205,8 @@ class CommandHandler(private val context: Context) {
                 return true
             }
 
-            if (mentionsWhatsapp) {
-                executeSequence(listOf("open_app:whatsapp", "click_first_chat"), commands)
-                return true
-            } else {
-                executeSequence(listOf("open_app:whatsapp", "click_first_chat"), commands)
-                return true
-            }
+            executeSequence(listOf("open_app:whatsapp", "click_first_chat"), commands)
+            return true
         }
 
         when {
@@ -342,6 +345,12 @@ class CommandHandler(private val context: Context) {
                 normalizedText.startsWith("leer ")
         if (isReadScreenCommand) {
             internalListener?.invoke("internal_read_screen")
+            return true
+        }
+
+        val isPasteCmd = normalizedText == "pega" || normalizedText == "pegar" || normalizedText == "a pegar" || normalizedText == "pegalo"
+        if (isPasteCmd) {
+            executeAsync("paste")
             return true
         }
 

@@ -1,5 +1,6 @@
 package com.jaylizapp.demonitalk_pro
 
+import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -89,6 +90,7 @@ class AccessibilityController(
                 "open_playlist" -> {
                     launchAppByName("musica") || launchAppByName("spotify") || launchAppByName("music")
                 }
+                "paste", "paste_clipboard", "pegar" -> pasteClipboard()
                 else -> false
             }
 
@@ -184,6 +186,7 @@ class AccessibilityController(
                 cleanAction == "hide_overlays" -> { service.hideOverlays(); true }
                 cleanAction == "scroll_up" -> service.scrollUp()
                 cleanAction == "scroll_down" -> service.scrollDown()
+                cleanAction == "paste" || cleanAction == "paste_clipboard" || cleanAction == "pegar" -> pasteClipboard()
 
                 else -> {
                     Log.w(TAG, "Acción no soportada: $cleanAction")
@@ -596,6 +599,19 @@ class AccessibilityController(
                 launchAppByName("musica") || launchAppByName("music") || launchAppByName("spotify")
             }
         }
+    }
+
+    private fun pasteClipboard(): Boolean {
+        val service = DemoniAccessibilityService.instance
+        if (service == null) {
+            Log.w(TAG, "DemoniAccessibilityService no está activo para pegar.")
+            if (ShellUtils.isRootAvailable()) {
+                ShellUtils.executeCommand("input keyevent 279")
+                return true
+            }
+            return false
+        }
+        return service.pasteClipboardProxy()
     }
 
     private fun sendMediaKey(keyCode: Int): Boolean {

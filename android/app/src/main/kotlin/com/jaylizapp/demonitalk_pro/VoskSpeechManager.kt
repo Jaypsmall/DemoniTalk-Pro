@@ -13,7 +13,10 @@ import org.vosk.Model
 import org.vosk.Recognizer
 import org.vosk.android.RecognitionListener
 import org.vosk.android.SpeechService
-import org.vosk.android.StorageService
+import java.io.File
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.zip.ZipInputStream
 
 class VoskSpeechManager(
     private val context: Context,
@@ -97,18 +100,85 @@ class VoskSpeechManager(
         }
         if (!shouldStartLoading) return
 
-        Log.i(TAG, "Cargando modelo Vosk '$MODEL_NAME' para escucha sin internet...")
+        Log.i(TAG, "Comprobando modelo Vosk '$MODEL_NAME' en almacenamiento local...")
         try {
-            StorageService.unpack(context, MODEL_NAME, MODEL_NAME,
-                { model -> completeModelInitialization(model) },
-                { exception ->
-                    Log.e(TAG, "Error cargando modelo Vosk offline: ${exception.message}", exception)
-                    completeModelInitialization(null)
-                }
-            )
+            val modelDir = File(context.filesDir, MODEL_NAME)
+            if (modelDir.exists() && modelDir.isDirectory && modelDir.listFiles()?.isNotEmpty() == true) {
+                val model = Model(modelDir.absolutePath)
+                completeModelInitialization(model)
+                return
+            }
+
+            downloadAndUnpackModel()
         } catch (exception: Exception) {
-            Log.e(TAG, "No se pudo iniciar la carga del modelo Vosk: ${exception.message}", exception)
+            Log.e(TAG, "Error inicializando modelo Vosk offline: ${exception.message}", exception)
             completeModelInitialization(null)
+        }
+    }
+
+    private fun downloadAndUnpackModel() {
+        Thread {
+            try {
+                Log.i(TAG, "Iniciando descarga del modelo Vosk offline ligero desde servidor oficial...")
+                val url = URL("https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip")
+                val connection = url.openConnection() as HttpURLConnection
+                connection.connectTimeout = 15000
+                connection.readTimeout = 30000
+                connection.connect()
+
+                if (connection.responseCode == 200) {
+                    val zipFile = File(context.cacheDir, "vosk_model.zip")
+                    connection.inputStream.use { input ->
+                        zipFile.outputStream().use { output ->
+                            input.copyTo(output)
+                        }
+                    }
+
+                    Log.i(TAG, "Descarga completada. Descomprimiendo modelo...")
+                    val outputDir = context.filesDir
+                    unzip(zipFile, outputDir)
+
+                    val extractedDir = File(outputDir, "vosk-model-small-es-0.42")
+                    val targetDir = File(outputDir, MODEL_NAME)
+                    if (extractedDir.exists()) {
+                        if (targetDir.exists()) targetDir.deleteRecursively()
+                        extractedDir.renameTo(targetDir)
+                    }
+
+                    zipFile.delete()
+                    Log.i(TAG, "¡Modelo Vosk descargado y preparado con éxito!")
+
+                    val modelDir = File(context.filesDir, MODEL_NAME)
+                    if (modelDir.exists()) {
+                        val model = Model(modelDir.absolutePath)
+                        completeModelInitialization(model)
+                        return@Thread
+                    }
+                }
+                completeModelInitialization(null)
+            } catch (e: Exception) {
+                Log.e(TAG, "Error descargando modelo Vosk: ${e.message}", e)
+                completeModelInitialization(null)
+            }
+        }.start()
+    }
+
+    private fun unzip(zipFile: File, targetDirectory: File) {
+        ZipInputStream(zipFile.inputStream().buffered()).use { zis ->
+            var zipEntry = zis.nextEntry
+            while (zipEntry != null) {
+                val newFile = File(targetDirectory, zipEntry.name)
+                if (zipEntry.isDirectory) {
+                    newFile.mkdirs()
+                } else {
+                    newFile.parentFile?.mkdirs()
+                    newFile.outputStream().use { fos ->
+                        zis.copyTo(fos)
+                    }
+                }
+                zipEntry = zis.nextEntry
+            }
+            zis.closeEntry()
         }
     }
 

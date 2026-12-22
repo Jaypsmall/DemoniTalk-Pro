@@ -39,7 +39,10 @@ class AiAssistant(context: Context, private val ttsManager: TtsManager?) {
 
         val selectedModel = repository.getAiModel()
         val geminiKey = repository.getGeminiApiKey().trim()
-        val geminiModel = repository.getGeminiModel().trim().ifEmpty { "gemini-1.5-flash" }
+        var geminiModel = repository.getGeminiModel().trim().ifEmpty { "gemini-1.5-flash" }
+        if (geminiModel.contains("3.5") || geminiModel.contains("3-")) {
+            geminiModel = "gemini-1.5-flash"
+        }
 
         if (geminiKey.isNotEmpty()) {
             Log.d("AiAssistant", "Consultando API de Gemini con modelo: $geminiModel")
@@ -341,14 +344,21 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
                 "Eres Demoni, asistente de voz en español. Responde directo con ingenio y corto en máximo 2 frases. REGLAS: SIN EMOJIS, SIN PUNTOS SUSPENSIVOS."
             }
 
-            val fullText = "$systemMessage\n\nUser: $prompt"
+            val escapedSystem = com.google.gson.Gson().toJson(systemMessage)
+            val escapedPrompt = com.google.gson.Gson().toJson(prompt)
+
             val jsonInputString = if (isAssistantMode) {
                 """
                 {
+                  "system_instruction": {
+                    "parts": {
+                      "text": $escapedSystem
+                    }
+                  },
                   "contents": [
                     {
                       "parts": [
-                        {"text": ${com.google.gson.Gson().toJson(fullText)}}
+                        {"text": $escapedPrompt}
                       ]
                     }
                   ],
@@ -361,10 +371,15 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
             } else {
                 """
                 {
+                  "system_instruction": {
+                    "parts": {
+                      "text": $escapedSystem
+                    }
+                  },
                   "contents": [
                     {
                       "parts": [
-                        {"text": ${com.google.gson.Gson().toJson(fullText)}}
+                        {"text": $escapedPrompt}
                       ]
                     }
                   ],
@@ -478,7 +493,7 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
             "open_app", "tap_item", "input_text", "send", "back", "home",
             "recents", "scroll_up", "scroll_down", "play_youtube", "create_note",
             "play_local_music", "open_playlist", "search_web", "set_alarm",
-            "set_brightness", "set_volume", "unknown"
+            "set_brightness", "set_volume", "paste", "paste_clipboard", "pegar", "unknown"
         )
 
         return try {

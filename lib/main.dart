@@ -64,6 +64,11 @@ class _DemoniTalkAppState extends State<DemoniTalkApp> {
     useMaterial3: true,
     brightness: Brightness.dark,
     scaffoldBackgroundColor: obsidian,
+    appBarTheme: const AppBarTheme(
+      scrolledUnderElevation: 0.0,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: obsidian,
+    ),
     colorScheme: const ColorScheme.dark(
       primary: hellRed,
       secondary: brimstoneYellow,
@@ -76,6 +81,11 @@ class _DemoniTalkAppState extends State<DemoniTalkApp> {
     useMaterial3: true,
     brightness: Brightness.light,
     scaffoldBackgroundColor: const Color(0xFFE2E8F0),
+    appBarTheme: const AppBarTheme(
+      scrolledUnderElevation: 0.0,
+      surfaceTintColor: Colors.transparent,
+      backgroundColor: Color(0xFFE2E8F0),
+    ),
     colorScheme: const ColorScheme.light(
       primary: hellRed,
       secondary: brimstoneYellow,
@@ -434,7 +444,17 @@ class _CommandScreenState extends State<CommandScreen> {
       },
       child: RichText(
         text: TextSpan(
-          style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+          style: const TextStyle(
+            fontSize: 25,
+            fontWeight: FontWeight.w800,
+            shadows: [
+              Shadow(
+                blurRadius: 4.0,
+                color: Colors.black45,
+                offset: Offset(0, 2),
+              ),
+            ],
+          ),
           children: [
             const TextSpan(
               text: "De",
@@ -445,7 +465,7 @@ class _CommandScreenState extends State<CommandScreen> {
               style: TextStyle(color: _DemoniTalkAppState.brimstoneYellow),
             ),
             TextSpan(
-              text: "Talk Pro 😈",
+              text: "Talk Pro ",
               style: TextStyle(
                 color: widget.isDarkMode ? Colors.white : Colors.black87,
               ),
@@ -897,11 +917,11 @@ class _CommandScreenState extends State<CommandScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 _buildTitle(),
-                const SizedBox(height: 8),
+                const SizedBox(height: 12),
                 Text(
                   "Version 2.0.999 Pro ",
                   style: TextStyle(
-                    fontSize: 12,
+                    fontSize: 15,
                     color: widget.isDarkMode ? _DemoniTalkAppState.ashGrey : Colors.grey.shade700,
                   ),
                 ),
@@ -975,7 +995,7 @@ class _CommandScreenState extends State<CommandScreen> {
               "Created by JAYLIZ with ❤️",
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 11,
+                fontSize: 15,
                 color: widget.isDarkMode ? _DemoniTalkAppState.ashGrey : Colors.grey,
               ),
             ),
@@ -1279,7 +1299,7 @@ class _CommandScreenState extends State<CommandScreen> {
               children: [
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
-                  activeColor: _DemoniTalkAppState.demoniPurple,
+                  activeThumbColor: _DemoniTalkAppState.demoniPurple,
                   title: const Text("Respuesta conversacional de IA", style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
                   subtitle: const Text("Responde preguntas en cualquier modo (Amarillo/Azul/Verde)", style: TextStyle(fontSize: 10, color: Colors.grey)),
                   value: aiEnabled,
@@ -1317,7 +1337,7 @@ class _CommandScreenState extends State<CommandScreen> {
                 const Text("MOTOR Y MODELO DE IA", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
                 const SizedBox(height: 6),
                 DropdownButtonFormField<String>(
-                  value: selectedModel,
+                  initialValue: selectedModel,
                   isExpanded: true,
                   decoration: InputDecoration(
                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
