@@ -1,13 +1,13 @@
 # 👑 DemoniTalk Pro  ![Kotlin](https://img.shields.io/badge/Kotlin-181717?style=icon&logo=kotlin&logoColor=C81AEE) ![Flutter](https://img.shields.io/badge/Flutter-181717?style=icon&logo=flutter&logoColor=70B9EC) ![Rust](https://img.shields.io/badge/Rust-181717?style=icon&logo=rust&logoColor=FF6000) <img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/kotlin/kotlin-original.svg" height="25" alt="Kotlin"><a href="https://flutter.dev" target="_blank"><img src="https://raw.githubusercontent.com/devicons/devicon/master/icons/flutter/flutter-original.svg" height="25" alt="Flutter" ><a href="https://www.rust-lang.org" target="_blank"><img src="https://rustacean.net/assets/rustacean-flat-happy.svg" height="25" alt="Rust" ></a>
 
 <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v2.0.2.apk">
-    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.2_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.2_APK-181717?style=flat&logo=android&logoColor=00FF66" alt="Descargar APK">
   </a>
 <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v2.0.3.apk">
     <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.3_APK-181717?style=flat&logo=android&logoColor=00FF66" alt="Descargar APK">
   </a>
 <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v2.0.4.apk">
-    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.4_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.4_APK-181717?style=icon&logo=android&logoColor=00FF66" alt="Descargar APK">
   </a>
 <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v3.0.2.apk">
     <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.999_APK-181717?style=for-the-badge&logo=android&logoColor=00FF66" alt="Descargar APK">
@@ -26,7 +26,7 @@
 
 <p>
   <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/issues/new">
-    <img src="https://img.shields.io/badge/🐛_Reportar_fallo_/_Sugerir-1F2937?style=for-the-badge&logo=github&logoColor=yellow" alt="Reportar fallo o sugerir">
+    <img src="https://img.shields.io/badge/🐛_Reportar_fallo_/_Sugerir-1F2937?style=for-the-badge&logo=github&logoColor=FF6000" alt="Reportar fallo o sugerir">
   </a>
   <a href="https://github.com/Jaypsmall/DemoniDraw/discussions">
     <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=for-the-badge&logo=githubdiscussions&logoColor=yellow" alt="Discussions">
