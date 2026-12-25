@@ -24,6 +24,16 @@
   <a href="https://www.rust-lang.org" target="_blank"><img src="https://rustacean.net/assets/rustacean-flat-happy.svg" height="50" alt="Rust" /></a>
 </p>
 
+<p>
+  <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/issues/new">
+    <img src="https://img.shields.io/badge/🐛_Reportar_fallo_/_Sugerir-1F2937?style=for-the-badge&logo=github&logoColor=yellow" alt="Reportar fallo o sugerir">
+  </a>
+  <a href="https://github.com/Jaypsmall/DemoniDraw/discussions">
+    <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=for-the-badge&logo=githubdiscussions&logoColor=yellow" alt="Discussions">
+  </a>
+</p>
+
+> **💬 Feedback y aportes:** 100% gratis y sin anuncios. Si la pruebas en tu laboratorio o revisas el código, deja un reporte en **Issues**, abre un hilo en **Discussions** o envía un **Pull Request** indicando dispositivo, versión de Android y contexto de prueba
 ---
 
 ## 🚀 Arquitectura del Proyecto
