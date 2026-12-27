@@ -218,6 +218,75 @@ Formato obligatorio: {"intent": "resumen", "steps": [{"action": "...", "target":
         }
     }
 
+    fun fetchGroqVision(prompt: String, jpegBytes: ByteArray, apiKey: String, modelCode: String = "Qwen/Qwen3.8-27B"): String? {
+        var connection: HttpURLConnection? = null
+        return try {
+            val url = URL("https://api.groq.com/openai/v1/chat/completions")
+            connection = url.openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.setRequestProperty("Authorization", "Bearer $apiKey")
+            connection.connectTimeout = 10000
+            connection.readTimeout = 15000
+            connection.doOutput = true
+
+            val base64Image = android.util.Base64.encodeToString(jpegBytes, android.util.Base64.NO_WRAP)
+            val systemMessage = "Eres un asistente de soporte visual rápido. Sé breve, claro y concreto."
+
+            val jsonInputString = """
+                {
+                  "model": "$modelCode",
+                  "temperature": 0.2,
+                  "max_tokens": 512,
+                  "messages": [
+                    {
+                      "role": "system",
+                      "content": ${com.google.gson.Gson().toJson(systemMessage)}
+                    },
+                    {
+                      "role": "user",
+                      "content": [
+                        {"type": "text", "text": ${com.google.gson.Gson().toJson(prompt)}},
+                        {
+                          "type": "image_url",
+                          "image_url": {"url": "data:image/jpeg;base64,$base64Image"}
+                        }
+                      ]
+                    }
+                  ]
+                }
+            """.trimIndent()
+
+            Log.i("DEMONITALK_AI", "👁️ [GROQ VISION] Enviando imagen + prompt a Groq ($modelCode)")
+
+            connection.outputStream.use { os ->
+                val input = jsonInputString.toByteArray(charset("utf-8"))
+                os.write(input, 0, input.size)
+            }
+
+            if (connection.responseCode == 200) {
+                val responseText = connection.inputStream.use { stream ->
+                    stream.bufferedReader().use { it.readText() }
+                }.trim()
+
+                val map: Map<*, *>? = com.google.gson.Gson().fromJson(responseText, Map::class.java) as? Map<*, *>
+                val choicesList = map?.get("choices") as? List<*>
+                if (choicesList != null && choicesList.isNotEmpty()) {
+                    val firstChoice = choicesList[0] as? Map<*, *>
+                    val messageMap = firstChoice?.get("message") as? Map<*, *>
+                    val contentStr = messageMap?.get("content")?.toString()?.trim()
+                    if (!contentStr.isNullOrBlank()) return contentStr
+                }
+            }
+            null
+        } catch (e: Exception) {
+            Log.e("AiAssistant", "Error en Groq Vision API: ${e.message}")
+            null
+        } finally {
+            connection?.disconnect()
+        }
+    }
+
     private fun buildPrompt(prompt: String): String {
         val instructions = repository.getAiInstructions().trim()
         val memory = repository.getAiMemory().trim()

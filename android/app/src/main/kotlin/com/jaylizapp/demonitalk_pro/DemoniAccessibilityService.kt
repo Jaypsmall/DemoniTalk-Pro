@@ -741,4 +741,31 @@ class DemoniAccessibilityService : AccessibilityService() {
         }
         return false
     }
+
+    fun takeScreenCapture(onCaptured: (ByteArray?) -> Unit) {
+        if (ShellUtils.isRootAvailable()) {
+            try {
+                val file = java.io.File(cacheDir, "screen_shot.jpg")
+                ShellUtils.executeCommand("screencap -p ${file.absolutePath}")
+                if (file.exists() && file.length() > 100) {
+                    val bytes = file.readBytes()
+                    file.delete()
+                    if (bytes.size > 2 && bytes[0] == 0xFF.toByte() && bytes[1] == 0xD8.toByte()) {
+                        onCaptured(bytes)
+                        return
+                    }
+                }
+            } catch (_: Exception) {}
+        }
+        try {
+            val screenText = readScreenText()
+            if (screenText.isNotEmpty()) {
+                val pseudoImageText = "CONTEXTO DE PANTALLA (Texto extraído por accesibilidad):\n$screenText"
+                onCaptured(pseudoImageText.toByteArray(Charsets.UTF_8))
+                return
+            }
+        } catch (_: Exception) {}
+
+        onCaptured(null)
+    }
 }

@@ -1004,7 +1004,7 @@ class _CommandScreenState extends State<CommandScreen> {
               "Created by JAYLIZ with ❤️",
               textAlign: TextAlign.center,
               style: TextStyle(
-                fontSize: 15,
+                fontSize: 16,
                 color: widget.isDarkMode ? _DemoniTalkAppState.ashGrey : Colors.grey,
               ),
             ),
@@ -1152,6 +1152,28 @@ class _CommandScreenState extends State<CommandScreen> {
                         value: "GOOGLE",
                       ),
                     ],
+                  ),
+                ),
+                const SizedBox(height: 8),
+                SizedBox(
+                  width: double.infinity,
+                  child: OutlinedButton.icon(
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: _DemoniTalkAppState.demoniPurple,
+                      side: const BorderSide(color: _DemoniTalkAppState.demoniPurple),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    icon: const Icon(Icons.download, size: 18),
+                    label: const Text("Descargar Modelo Offline (Vosk 39 MB)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                    onPressed: () async {
+                      _showSnackBar("Iniciando descarga del modelo offline en segundo plano...");
+                      final success = await NativeBridge.downloadVoskModel();
+                      if (success) {
+                        _showSnackBar("¡Modelo Vosk descargado y listo!");
+                      } else {
+                        _showSnackBar("Error al descargar el modelo offline");
+                      }
+                    },
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -1491,31 +1513,6 @@ class _CommandScreenState extends State<CommandScreen> {
                         ),
                       ],
                     ),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                const SizedBox(height: 14),
-                const Text("MOTOR DE VOZ OFFLINE (OPCIONAL)", style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.grey)),
-                const SizedBox(height: 6),
-                SizedBox(
-                  width: double.infinity,
-                  child: OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: _DemoniTalkAppState.demoniPurple,
-                      side: const BorderSide(color: _DemoniTalkAppState.demoniPurple),
-                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                    ),
-                    icon: const Icon(Icons.download, size: 18),
-                    label: const Text("Descargar Modelo de Voz Offline (Vosk 39 MB)", style: TextStyle(fontSize: 12, fontWeight: FontWeight.bold)),
-                    onPressed: () async {
-                      _showSnackBar("Iniciando descarga del modelo offline en segundo plano...");
-                      final success = await NativeBridge.downloadVoskModel();
-                      if (success) {
-                        _showSnackBar("¡Modelo Vosk descargado y listo!");
-                      } else {
-                        _showSnackBar("Error al descargar el modelo offline");
-                      }
-                    },
                   ),
                 ),
                 const SizedBox(height: 14),

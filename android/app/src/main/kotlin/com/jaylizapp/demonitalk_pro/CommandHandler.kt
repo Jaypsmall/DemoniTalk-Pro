@@ -238,6 +238,35 @@ class CommandHandler(private val context: Context) {
             return name
         }
 
+        val isAnalyzeScreen = normalizedText.contains("analiza la pantalla") ||
+                normalizedText.contains("mira la pantalla") ||
+                normalizedText.contains("que ves en la pantalla") ||
+                normalizedText.contains("qué ves en la pantalla") ||
+                normalizedText.contains("analiza esto") ||
+                normalizedText.startsWith("mira la pantalla ") ||
+                normalizedText.startsWith("analiza la pantalla ")
+
+        if (isAnalyzeScreen) {
+            val prompt = when {
+                text.contains("analiza la pantalla", ignoreCase = true) -> text.substringAfter("analiza la pantalla", "qué ves en esta pantalla")
+                text.contains("mira la pantalla", ignoreCase = true) -> text.substringAfter("mira la pantalla", "qué ves en esta pantalla")
+                else -> "¿Qué ves en esta pantalla y qué me aconsejas?"
+            }.trim().ifEmpty { "¿Qué ves en esta pantalla?" }
+            internalListener?.invoke("internal_analyze_screen:$prompt")
+            return true
+        }
+
+        val isReadScreenCommand = normalizedText == "lee" || normalizedText == "leelo" || normalizedText == "leer" ||
+                normalizedText == "lee esto" || normalizedText == "lee la pantalla" ||
+                normalizedText == "lee el pdf" || normalizedText == "lee lo seleccionado" ||
+                normalizedText == "lee texto" || normalizedText == "leer pantalla" ||
+                normalizedText.startsWith("lee ") || normalizedText.startsWith("leelo ") ||
+                normalizedText.startsWith("leer ")
+        if (isReadScreenCommand) {
+            internalListener?.invoke("internal_read_screen")
+            return true
+        }
+
         when {
             normalizedText.contains("bateria") || normalizedText.contains("batería") -> {
                 executeAsync("open_app:bateria")
@@ -335,17 +364,6 @@ class CommandHandler(private val context: Context) {
                     return true
                 }
             }
-        }
-
-        val isReadScreenCommand = normalizedText == "lee" || normalizedText == "leelo" || normalizedText == "leer" ||
-                normalizedText == "lee esto" || normalizedText == "lee la pantalla" ||
-                normalizedText == "lee el pdf" || normalizedText == "lee lo seleccionado" ||
-                normalizedText == "lee texto" || normalizedText == "leer pantalla" ||
-                normalizedText.startsWith("lee ") || normalizedText.startsWith("leelo ") ||
-                normalizedText.startsWith("leer ")
-        if (isReadScreenCommand) {
-            internalListener?.invoke("internal_read_screen")
-            return true
         }
 
         val isPasteCmd = normalizedText == "pega" || normalizedText == "pegar" || normalizedText == "a pegar" || normalizedText == "pegalo"

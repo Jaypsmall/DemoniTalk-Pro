@@ -61,6 +61,10 @@ class AccessibilityController(
                     val time = step.text ?: step.target ?: ""
                     if (time.isNotBlank()) setAlarm(time) else false
                 }
+                "set_timer" -> {
+                    val duration = step.text ?: step.target ?: "5 minutos"
+                    setTimer(duration)
+                }
                 "set_brightness" -> {
                     val mode = step.target ?: step.text ?: "up"
                     setBrightnessLevel(mode)
@@ -160,6 +164,11 @@ class AccessibilityController(
                 cleanAction.startsWith("set_alarm:") -> {
                     val time = cleanAction.removePrefix("set_alarm:").trim()
                     if (time.isEmpty()) false else setAlarm(time)
+                }
+
+                cleanAction.startsWith("set_timer:") -> {
+                    val duration = cleanAction.removePrefix("set_timer:").trim()
+                    if (duration.isEmpty()) false else setTimer(duration)
                 }
 
                 cleanAction.startsWith("set_brightness:") -> {
@@ -361,6 +370,54 @@ class AccessibilityController(
             return launchAppByName("reloj") || launchAppByName("clock")
         }
         return true
+    }
+
+    private fun setTimer(timerStr: String): Boolean {
+        return try {
+            val lower = timerStr.lowercase(Locale.getDefault()).trim()
+            val numStr = lower.replace(Regex("[^0-9]"), "").trim()
+            val numericValue = numStr.toIntOrNull() ?: parseSpanishNumberWordAll(lower) ?: 5
+
+            val totalSeconds = when {
+                lower.contains("segundo") -> numericValue
+                lower.contains("hora") -> numericValue * 3600
+                else -> numericValue * 60
+            }
+
+            val intent = Intent(android.provider.AlarmClock.ACTION_SET_TIMER).apply {
+                putExtra(android.provider.AlarmClock.EXTRA_MESSAGE, "DemoniTalk Timer")
+                putExtra(android.provider.AlarmClock.EXTRA_LENGTH, totalSeconds)
+                putExtra(android.provider.AlarmClock.EXTRA_SKIP_UI, true)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            Log.d(TAG, "Temporizador iniciado por $totalSeconds segundos ($numericValue)")
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "Error iniciando temporizador: ${e.message}")
+            launchAppByName("reloj") || launchAppByName("clock")
+        }
+    }
+
+    private fun parseSpanishNumberWordAll(text: String): Int? {
+        val wordMap = mapOf(
+            "un" to 1, "una" to 1, "uno" to 1,
+            "dos" to 2, "tres" to 3, "cuatro" to 4, "cinco" to 5,
+            "seis" to 6, "siete" to 7, "ocho" to 8, "nueve" to 9, "diez" to 10,
+            "once" to 11, "doce" to 12, "trece" to 13, "catorce" to 14, "quince" to 15,
+            "dieciseis" to 16, "diecisiete" to 17, "dieciocho" to 18, "diecinueve" to 19,
+            "veinte" to 20, "veintiuno" to 21, "veintidos" to 22, "veintitres" to 23, "veinticuatro" to 24,
+            "veinticinco" to 25, "veintiseis" to 26, "veintisiete" to 27, "veintiocho" to 28, "veintinueve" to 29,
+            "treinta" to 30, "cuarenta" to 40, "cincuenta" to 50, "sesenta" to 60,
+            "setenta" to 70, "ochenta" to 80, "noventa" to 90
+        )
+        val tokens = text.split(Regex("\\s+"))
+        for (token in tokens) {
+            if (wordMap.containsKey(token)) {
+                return wordMap[token]
+            }
+        }
+        return null
     }
 
     private fun parseSpanishTime(text: String): Pair<Int, Int>? {

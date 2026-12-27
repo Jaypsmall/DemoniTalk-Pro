@@ -285,7 +285,38 @@ class FloatingButtonService : Service() {
                     }
 
                     else -> {
-                        if (action.startsWith("internal_repeat:")) {
+                        if (action.startsWith("internal_analyze_screen:")) {
+                            val prompt = action.removePrefix("internal_analyze_screen:").trim().ifEmpty { "¿Qué ves en esta pantalla?" }
+                            val service = DemoniAccessibilityService.instance
+                            if (service != null) {
+                                stopPendingRestart()
+                                speechManager.stopListening()
+                                ttsManager.speakText("Analizando pantalla...") {
+                                    val screenText = service.readScreenText()
+                                    CoroutineScope(Dispatchers.IO).launch {
+                                        val reply = if (screenText.isNotBlank()) {
+                                            aiAssistant.askFreeAi("El usuario pregunta sobre su pantalla: '$prompt'. Basándote en el contenido textual actual extraído de su pantalla:\n$screenText\nAnaliza la pantalla y respóndele de forma útil, directa y concisa en una o dos frases.")
+                                        } else {
+                                            "No encontré ningún texto visible en la pantalla para analizar."
+                                        }
+                                        mainHandler.post {
+                                            if (!isServiceDestroyed) {
+                                                val speech = reply ?: "No pude analizar la pantalla."
+                                                ttsManager.speakText(speech) {
+                                                    if (!isServiceDestroyed && (isContinuousMode || isVigilanceMode)) {
+                                                        scheduleListeningRestart(500)
+                                                    } else {
+                                                        updateButtonUI()
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                ttsManager.speakText("El servicio de accesibilidad no está activo.")
+                            }
+                        } else if (action.startsWith("internal_repeat:")) {
                             val textToSpeak = action.removePrefix("internal_repeat:").trim()
                             if (textToSpeak.isNotEmpty()) {
                                 Log.i("DemoniTalk", "😈 Demonio repitiendo en 1.5s: '$textToSpeak'")

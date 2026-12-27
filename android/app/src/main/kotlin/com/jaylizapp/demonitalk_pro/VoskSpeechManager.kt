@@ -129,8 +129,10 @@ class VoskSpeechManager(
                 Log.i(TAG, "Iniciando descarga manual del modelo Vosk offline...")
                 val url = URL("https://alphacephei.com/vosk/models/vosk-model-small-es-0.42.zip")
                 val connection = url.openConnection() as HttpURLConnection
+                connection.setRequestProperty("User-Agent", "Mozilla/5.0 (Android)")
+                connection.instanceFollowRedirects = true
                 connection.connectTimeout = 15000
-                connection.readTimeout = 30000
+                connection.readTimeout = 40000
                 connection.connect()
 
                 if (connection.responseCode == 200) {
