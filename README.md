@@ -13,7 +13,7 @@
     <img src="https://img.shields.io/badge/📥_DESCARGAR_DEMONITALK_PRO_v2.0.999_APK-181717?style=icon&logo=android&logoColor=00FF66" alt="Descargar APK">
   </a>
 <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/releases/download/Rust/DemoniTalk_Pro_v3.0.55.beta.apk">
-    <img src="https://img.shields.io/badge/📥_DEMONITALK_PRO_v3.0.55.beta_APK-181717?style=flat&logo=android&logoColor=green" alt="Descargar APK">
+    <img src="https://img.shields.io/badge/📥Descargar_DEMONITALK_PRO_v3.0.55.beta_APK-111827?style=flat&logo=android&logoColor=00FF66" alt="Descargar APK">
   </a>
 
 ¡La versión más potente de **DemoniTalk Pro** reconstruida con **Flutter**, **Kotlin** y **Rust Native Engine**!
@@ -29,7 +29,7 @@
     <img src="https://img.shields.io/badge/🐛_Reportar_fallo_/_Sugerir-1F2937?style=icon&logo=github&logoColor=FFD600" alt="Reportar fallo o sugerir">
   </a>
   <a href="https://github.com/Jaypsmall/DemoniTalk-Pro/discussions">
-    <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=flat&logo=githubdiscussions&logoColor=yellow" alt="Discussions">
+    <img src="https://img.shields.io/badge/💬_Discussions-Feedback_y_PRs-111827?style=flat&logo=githubdiscussions&logoColor=FFD600" alt="Discussions">
   </a>
 </p>
 
